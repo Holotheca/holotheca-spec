@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://holotheca.dev/schema/plugin-manifest-v1.json",
+  "title": "Holotheca plugin manifest",
+  "type": "object",
+  "required": ["id", "kind", "version", "abi"],
+  "additionalProperties": true,
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9._-]*$"
+    },
+    "kind": {
+      "enum": ["driver", "index", "query", "transform", "storage", "provider", "access"]
+    },
+    "version": {
+      "type": "string"
+    },
+    "abi": {
+      "const": 1
+    },
+    "capabilities": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "query_ops": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "requires": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "kernel": {
+      "type": "string"
+    }
+  }
+}
