@@ -1,0 +1,747 @@
+{
+  "schema": "holo.index-contract-fixture.v1",
+  "description": "WP05/E01 compressed text index v1 fixture and contract. The embedded store is a byte-golden tiny index built by the C implementation; tests/check_index.py independently reimplements the format, re-tokenizes the embedded nodes and evaluates the query contracts below without using the C code.",
+  "protocol": "docs/index-v1.md",
+  "store": "index-v1/store",
+  "definitions": {
+    "format": "holotext-v1",
+    "version": 1,
+    "model": "holo-tokenizer-1",
+    "model_version": 1,
+    "mapping": "node-index-to-doc-ordinal-v1",
+    "tokenizer": 1,
+    "algorithm": "token-posting-v1",
+    "registry_format": "holotext-mounts-v1",
+    "registry_version": 1,
+    "token_max": 16,
+    "query_token_cap": 8
+  },
+  "golden": {
+    "files": {
+      "nodes.jsonl": {
+        "bytes": 172,
+        "sha256": "546cdd7f6f58844c928012bc6eceeb0364707ddcd38f88594f5f31f909c1cf92"
+      },
+      "index/textv1/mounts.json": {
+        "bytes": 521,
+        "sha256": "034a019f0803bca756cee5c73689f6ad9cc3d89b793f371d24580e897b4ea269"
+      },
+      "index/textv1/g-0001/manifest.json": {
+        "bytes": 857,
+        "sha256": "ef9aab74b3639929765e0473db89641e820214353f20d67f09f1009d9b2bf78e"
+      },
+      "index/textv1/g-0001/vol-0000.hidx": {
+        "bytes": 429,
+        "sha256": "7d918c55c127d8f278a1eccd8a8a92b30acab2192c2b2e388cebf5635f5a4bad"
+      }
+    },
+    "identity_sha256": "eebabb0d020a6d8b73aa1f0a7bdae9859dd7ea9568c65647cea7f47539760b00",
+    "definition_id": "ff2ab8a3bb907ed93f916a9f67e7f5c8c3fc4faa2525228648760f3fc1a604c5",
+    "field": "text",
+    "content_sha256": "546cdd7f6f58844c928012bc6eceeb0364707ddcd38f88594f5f31f909c1cf92",
+    "doc_count": 3,
+    "postings": 8,
+    "tokens": 5,
+    "note": "source.mtime_ns and created_utc are informational only and deliberately excluded from identity; the fixture's copied nodes.jsonl may have a newer mtime while content_sha256 still matches."
+  },
+  "tokenizer_gold": [
+    {
+      "text": "Alpha beta alpha",
+      "tokens": [
+        "alpha",
+        "beta",
+        "alpha"
+      ],
+      "offsets": [
+        0,
+        6,
+        11
+      ]
+    },
+    {
+      "text": "中 國 中",
+      "tokens": [
+        "中",
+        "國",
+        "中"
+      ],
+      "offsets": [
+        0,
+        4,
+        8
+      ]
+    },
+    {
+      "text": "Hello, WORLD! 2026",
+      "tokens": [
+        "hello",
+        "world",
+        "2026"
+      ],
+      "offsets": [
+        0,
+        7,
+        14
+      ]
+    },
+    {
+      "text": "a-b_c d",
+      "tokens": [
+        "a",
+        "b",
+        "c",
+        "d"
+      ],
+      "offsets": [
+        0,
+        2,
+        4,
+        6
+      ]
+    },
+    {
+      "text": "ABCDEFGHIJKLMNOPQRST",
+      "tokens": [
+        "abcdefghijklmno"
+      ],
+      "offsets": [
+        0
+      ]
+    },
+    {
+      "text": "中文ABC123",
+      "tokens": [
+        "中",
+        "文",
+        "abc123"
+      ],
+      "offsets": [
+        0,
+        3,
+        6
+      ]
+    },
+    {
+      "text": "",
+      "tokens": [],
+      "offsets": []
+    }
+  ],
+  "queries": [
+    {
+      "name": "AND alpha",
+      "mode": "and",
+      "query": "alpha",
+      "hits": [
+        0
+      ],
+      "offsets": [
+        0
+      ],
+      "scores": null
+    },
+    {
+      "name": "AND beta",
+      "mode": "and",
+      "query": "beta",
+      "hits": [
+        0,
+        1
+      ],
+      "offsets": [
+        6,
+        0
+      ],
+      "scores": null
+    },
+    {
+      "name": "AND beta gamma",
+      "mode": "and",
+      "query": "beta gamma",
+      "hits": [
+        1
+      ],
+      "offsets": [
+        0
+      ],
+      "scores": null
+    },
+    {
+      "name": "AND alpha gamma (none)",
+      "mode": "and",
+      "query": "alpha gamma",
+      "hits": [],
+      "offsets": [],
+      "scores": null
+    },
+    {
+      "name": "AND 中 國",
+      "mode": "and",
+      "query": "中 國",
+      "hits": [
+        2
+      ],
+      "offsets": [
+        0
+      ],
+      "scores": null
+    },
+    {
+      "name": "AND alpha alpha (duplicate query token)",
+      "mode": "and",
+      "query": "alpha alpha",
+      "hits": [
+        0
+      ],
+      "offsets": [
+        0
+      ],
+      "scores": null
+    },
+    {
+      "name": "AND mixed script present",
+      "mode": "and",
+      "query": "alpha beta 中 國",
+      "hits": [],
+      "offsets": [],
+      "scores": null
+    },
+    {
+      "name": "AND unknown token (none)",
+      "mode": "and",
+      "query": "zzz",
+      "hits": [],
+      "offsets": [],
+      "scores": null
+    },
+    {
+      "name": "PHRASE alpha beta",
+      "mode": "phrase",
+      "query": "alpha beta",
+      "hits": [
+        0
+      ],
+      "offsets": [
+        0
+      ],
+      "scores": [
+        3.688879454114
+      ],
+      "gap": 0
+    },
+    {
+      "name": "PHRASE beta alpha",
+      "mode": "phrase",
+      "query": "beta alpha",
+      "hits": [
+        0
+      ],
+      "offsets": [
+        6
+      ],
+      "scores": [
+        3.688879454114
+      ],
+      "gap": 0
+    },
+    {
+      "name": "PHRASE alpha alpha (not adjacent: gap 2)",
+      "mode": "phrase",
+      "query": "alpha alpha",
+      "hits": [],
+      "offsets": [],
+      "scores": [],
+      "gap": 0
+    },
+    {
+      "name": "PHRASE alpha beta alpha",
+      "mode": "phrase",
+      "query": "alpha beta alpha",
+      "hits": [
+        0
+      ],
+      "offsets": [
+        0
+      ],
+      "scores": [
+        6.461468176354
+      ],
+      "gap": 0
+    },
+    {
+      "name": "PHRASE single beta",
+      "mode": "phrase",
+      "query": "beta",
+      "hits": [
+        0,
+        1
+      ],
+      "offsets": [
+        6,
+        0
+      ],
+      "scores": [
+        0.916290731874,
+        0.916290731874
+      ],
+      "gap": 0
+    },
+    {
+      "name": "PHRASE single gamma",
+      "mode": "phrase",
+      "query": "gamma",
+      "hits": [
+        1
+      ],
+      "offsets": [
+        5
+      ],
+      "scores": [
+        1.38629436112
+      ],
+      "gap": 0
+    },
+    {
+      "name": "PHRASE gamma beta (wrong order)",
+      "mode": "phrase",
+      "query": "gamma beta",
+      "hits": [],
+      "offsets": [],
+      "scores": [],
+      "gap": 0
+    },
+    {
+      "name": "PHRASE 中 國",
+      "mode": "phrase",
+      "query": "中 國",
+      "hits": [
+        2
+      ],
+      "offsets": [
+        0
+      ],
+      "scores": [
+        4.15888308336
+      ],
+      "gap": 0
+    },
+    {
+      "name": "PHRASE 國 中",
+      "mode": "phrase",
+      "query": "國 中",
+      "hits": [
+        2
+      ],
+      "offsets": [
+        4
+      ],
+      "scores": [
+        4.15888308336
+      ],
+      "gap": 0
+    },
+    {
+      "name": "PHRASE single 中",
+      "mode": "phrase",
+      "query": "中",
+      "hits": [
+        2
+      ],
+      "offsets": [
+        0
+      ],
+      "scores": [
+        2.77258872224
+      ],
+      "gap": 0
+    },
+    {
+      "name": "PHRASE unknown (none)",
+      "mode": "phrase",
+      "query": "zzz",
+      "hits": [],
+      "offsets": [],
+      "scores": [],
+      "gap": 0
+    },
+    {
+      "name": "NEAR alpha beta gap 1 (none)",
+      "mode": "near",
+      "query": "alpha beta",
+      "hits": [],
+      "offsets": [],
+      "scores": [],
+      "gap": 1
+    },
+    {
+      "name": "NEAR alpha beta gap 2",
+      "mode": "near",
+      "query": "alpha beta",
+      "hits": [
+        0
+      ],
+      "offsets": [
+        0
+      ],
+      "scores": [
+        3.688879454114
+      ],
+      "gap": 2
+    },
+    {
+      "name": "NEAR beta alpha gap 1 (none)",
+      "mode": "near",
+      "query": "beta alpha",
+      "hits": [],
+      "offsets": [],
+      "scores": [],
+      "gap": 1
+    },
+    {
+      "name": "NEAR beta alpha gap 2",
+      "mode": "near",
+      "query": "beta alpha",
+      "hits": [
+        0
+      ],
+      "offsets": [
+        6
+      ],
+      "scores": [
+        3.688879454114
+      ],
+      "gap": 2
+    },
+    {
+      "name": "NEAR beta gamma gap 2",
+      "mode": "near",
+      "query": "beta gamma",
+      "hits": [
+        1
+      ],
+      "offsets": [
+        0
+      ],
+      "scores": [
+        2.302585092994
+      ],
+      "gap": 2
+    },
+    {
+      "name": "NEAR 中 國 gap 1 (none)",
+      "mode": "near",
+      "query": "中 國",
+      "hits": [],
+      "offsets": [],
+      "scores": [],
+      "gap": 1
+    },
+    {
+      "name": "NEAR 中 國 gap 2",
+      "mode": "near",
+      "query": "中 國",
+      "hits": [
+        2
+      ],
+      "offsets": [
+        0
+      ],
+      "scores": [
+        4.15888308336
+      ],
+      "gap": 2
+    },
+    {
+      "name": "NEAR single alpha (single token always matches)",
+      "mode": "near",
+      "query": "alpha",
+      "hits": [
+        0
+      ],
+      "offsets": [
+        0
+      ],
+      "scores": [
+        2.77258872224
+      ],
+      "gap": 1
+    },
+    {
+      "name": "SCORE alpha beta",
+      "mode": "score",
+      "query": "alpha beta",
+      "hits": [
+        0
+      ],
+      "offsets": [
+        0
+      ],
+      "scores": [
+        3.688879454114
+      ],
+      "gap": null
+    },
+    {
+      "name": "SCORE beta alpha",
+      "mode": "score",
+      "query": "beta alpha",
+      "hits": [
+        0
+      ],
+      "offsets": [
+        6
+      ],
+      "scores": [
+        3.688879454114
+      ],
+      "gap": null
+    },
+    {
+      "name": "SCORE beta gamma",
+      "mode": "score",
+      "query": "beta gamma",
+      "hits": [
+        1
+      ],
+      "offsets": [
+        0
+      ],
+      "scores": [
+        2.302585092994
+      ],
+      "gap": null
+    },
+    {
+      "name": "SCORE alpha alpha",
+      "mode": "score",
+      "query": "alpha alpha",
+      "hits": [
+        0
+      ],
+      "offsets": [
+        0
+      ],
+      "scores": [
+        5.54517744448
+      ],
+      "gap": null
+    },
+    {
+      "name": "SCORE alpha gamma (none)",
+      "mode": "score",
+      "query": "alpha gamma",
+      "hits": [],
+      "offsets": [],
+      "scores": [],
+      "gap": null
+    },
+    {
+      "name": "AND query token cap (first 8 tokens; 9th ignored)",
+      "mode": "and",
+      "query": "alpha beta gamma 中 國 alpha beta gamma 中",
+      "hits": [],
+      "offsets": [],
+      "scores": null
+    }
+  ],
+  "mutations": [
+    {
+      "name": "manifest_identity_flip",
+      "expected": "MISMATCH",
+      "reason_contains": "identity",
+      "description": "edit identity_sha256 (binding check)"
+    },
+    {
+      "name": "manifest_field_edit",
+      "expected": "MISMATCH",
+      "reason_contains": "field",
+      "description": "field edited without definition_id (binding mismatch)"
+    },
+    {
+      "name": "manifest_model_edit",
+      "expected": "MISMATCH",
+      "reason_contains": "identity",
+      "description": "model edited without identity (identity mismatch)"
+    },
+    {
+      "name": "manifest_model_unsupported",
+      "expected": "UNSUPPORTED",
+      "reason_contains": "model",
+      "description": "other model with consistent identity"
+    },
+    {
+      "name": "manifest_mapping_unsupported",
+      "expected": "UNSUPPORTED",
+      "reason_contains": "mapping",
+      "description": "other mapping with consistent identity"
+    },
+    {
+      "name": "manifest_version_unsupported",
+      "expected": "UNSUPPORTED",
+      "reason_contains": "version",
+      "description": "future version with consistent identity"
+    },
+    {
+      "name": "manifest_format_unsupported",
+      "expected": "UNSUPPORTED",
+      "reason_contains": "format",
+      "description": "other format with consistent identity"
+    },
+    {
+      "name": "manifest_unknown_key",
+      "expected": "CORRUPT",
+      "reason_contains": "unknown key",
+      "description": "closed-key manifest"
+    },
+    {
+      "name": "manifest_missing_key",
+      "expected": "CORRUPT",
+      "reason_contains": "missing key",
+      "description": "required key removed"
+    },
+    {
+      "name": "manifest_duplicate_key",
+      "expected": "CORRUPT",
+      "reason_contains": "duplicate key",
+      "description": "duplicate JSON key"
+    },
+    {
+      "name": "manifest_truncated",
+      "expected": "CORRUPT",
+      "reason_contains": "not valid JSON",
+      "description": "truncated manifest"
+    },
+    {
+      "name": "manifest_coverage_gap",
+      "expected": "MISMATCH",
+      "reason_contains": "coverage",
+      "description": "segment range no longer starts at doc 0 (identity recomputed)"
+    },
+    {
+      "name": "manifest_totals_mismatch",
+      "expected": "MISMATCH",
+      "reason_contains": "postings",
+      "description": "postings total disagrees (identity recomputed)"
+    },
+    {
+      "name": "source_changed_same_size",
+      "expected": "STALE",
+      "reason_contains": "content",
+      "description": "same-size content edit"
+    },
+    {
+      "name": "source_appended",
+      "expected": "STALE",
+      "reason_contains": "size",
+      "description": "source grows"
+    },
+    {
+      "name": "source_missing",
+      "expected": "STALE",
+      "reason_contains": "missing",
+      "description": "source removed"
+    },
+    {
+      "name": "volume_header_flip",
+      "expected": "CORRUPT",
+      "reason_contains": "checksum",
+      "description": "header bit flip (manifest resynced)"
+    },
+    {
+      "name": "volume_magic",
+      "expected": "CORRUPT",
+      "reason_contains": "magic",
+      "description": "header magic corrupted (manifest resynced)"
+    },
+    {
+      "name": "volume_dict_flip",
+      "expected": "CORRUPT",
+      "reason_contains": "dictionary checksum",
+      "description": "dictionary byte flip (manifest resynced)"
+    },
+    {
+      "name": "volume_page_flip",
+      "expected": "CORRUPT",
+      "reason_contains": "page",
+      "description": "dictionary page byte flip with consistent region hashes"
+    },
+    {
+      "name": "volume_slice_head_flip",
+      "expected": "CORRUPT",
+      "reason_contains": "slice head checksum",
+      "description": "posting head byte flip (head+slice)"
+    },
+    {
+      "name": "volume_slice_pos_flip",
+      "expected": "CORRUPT",
+      "reason_contains": "slice checksum",
+      "description": "position byte flip (head ok, slice fails)"
+    },
+    {
+      "name": "volume_truncated",
+      "expected": "CORRUPT",
+      "reason_contains": "file_bytes",
+      "description": "volume loses a byte (manifest resynced)"
+    },
+    {
+      "name": "volume_forged_group_bytes",
+      "expected": "CORRUPT",
+      "reason_contains": "page",
+      "description": "dictionary length field forged without a page hash update"
+    },
+    {
+      "name": "registry_binding_field",
+      "expected": "MISMATCH",
+      "reason_contains": "binding",
+      "description": "registry field differs from manifest"
+    },
+    {
+      "name": "registry_binding_identity",
+      "expected": "MISMATCH",
+      "reason_contains": "binding",
+      "description": "registry identity differs from manifest"
+    },
+    {
+      "name": "registry_binding_model",
+      "expected": "MISMATCH",
+      "reason_contains": "binding",
+      "description": "registry model differs from manifest"
+    },
+    {
+      "name": "registry_binding_format",
+      "expected": "MISMATCH",
+      "reason_contains": "binding",
+      "description": "registry format differs from manifest"
+    },
+    {
+      "name": "registry_unknown_key",
+      "expected": "CORRUPT",
+      "reason_contains": "unknown key",
+      "description": "closed-key registry"
+    },
+    {
+      "name": "registry_dir_missing",
+      "expected": "CORRUPT",
+      "reason_contains": "missing",
+      "description": "active generation directory absent"
+    },
+    {
+      "name": "registry_active_unknown",
+      "expected": "CORRUPT",
+      "reason_contains": "active",
+      "description": "active refers to an absent mount"
+    },
+    {
+      "name": "registry_duplicate_key",
+      "expected": "CORRUPT",
+      "reason_contains": "duplicate key",
+      "description": "duplicate key in registry"
+    },
+    {
+      "name": "registry_version_unsupported",
+      "expected": "UNSUPPORTED",
+      "reason_contains": "version",
+      "description": "future registry version"
+    }
+  ]
+}

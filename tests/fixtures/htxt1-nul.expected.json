@@ -1,0 +1,224 @@
+{
+  "description": "Synthetic SQLite-legal TEXT values with embedded NUL bytes; offsets are UTF-8 bytes",
+  "values": [
+    "before\u0000after",
+    "西\u0000周",
+    "x\u0000\u0000y\u0000\u0000\u0000z",
+    "a\u0000a\u0000a",
+    "西\u0000\u0000周\u0000西\u0000周",
+    "before\u0000\u0000after\u0000before\u0000after"
+  ],
+  "queries": [
+    {
+      "query": "before",
+      "limit": 3,
+      "hits": [
+        {
+          "row_index": 0,
+          "byte_start": 0,
+          "byte_end": 6,
+          "access": "native_fulltext",
+          "index": "htxt1"
+        },
+        {
+          "row_index": 5,
+          "byte_start": 0,
+          "byte_end": 6,
+          "access": "native_fulltext",
+          "index": "htxt1"
+        },
+        {
+          "row_index": 5,
+          "byte_start": 14,
+          "byte_end": 20,
+          "access": "native_fulltext",
+          "index": "htxt1"
+        }
+      ]
+    },
+    {
+      "query": "after",
+      "limit": 3,
+      "hits": [
+        {
+          "row_index": 0,
+          "byte_start": 7,
+          "byte_end": 12,
+          "access": "native_fulltext",
+          "index": "htxt1"
+        },
+        {
+          "row_index": 5,
+          "byte_start": 8,
+          "byte_end": 13,
+          "access": "native_fulltext",
+          "index": "htxt1"
+        },
+        {
+          "row_index": 5,
+          "byte_start": 21,
+          "byte_end": 26,
+          "access": "native_fulltext",
+          "index": "htxt1"
+        }
+      ]
+    },
+    {
+      "query": "西 周",
+      "limit": 5,
+      "hits": [
+        {
+          "row_index": 1,
+          "byte_start": 0,
+          "byte_end": 7,
+          "access": "native_fulltext",
+          "index": "htxt1"
+        },
+        {
+          "row_index": 4,
+          "byte_start": 0,
+          "byte_end": 8,
+          "access": "native_fulltext",
+          "index": "htxt1"
+        },
+        {
+          "row_index": 4,
+          "byte_start": 9,
+          "byte_end": 16,
+          "access": "native_fulltext",
+          "index": "htxt1"
+        }
+      ]
+    },
+    {
+      "query": "周西",
+      "limit": 5,
+      "hits": [
+        {
+          "row_index": 4,
+          "byte_start": 5,
+          "byte_end": 12,
+          "access": "native_fulltext",
+          "index": "htxt1"
+        }
+      ]
+    },
+    {
+      "query": "x y",
+      "limit": 5,
+      "hits": [
+        {
+          "row_index": 2,
+          "byte_start": 0,
+          "byte_end": 4,
+          "access": "native_fulltext",
+          "index": "htxt1"
+        }
+      ]
+    },
+    {
+      "query": "y z",
+      "limit": 5,
+      "hits": [
+        {
+          "row_index": 2,
+          "byte_start": 3,
+          "byte_end": 8,
+          "access": "native_fulltext",
+          "index": "htxt1"
+        }
+      ]
+    },
+    {
+      "query": "x z",
+      "limit": 5,
+      "hits": []
+    },
+    {
+      "query": "a a",
+      "limit": 5,
+      "hits": [
+        {
+          "row_index": 3,
+          "byte_start": 0,
+          "byte_end": 3,
+          "access": "native_fulltext",
+          "index": "htxt1"
+        },
+        {
+          "row_index": 3,
+          "byte_start": 2,
+          "byte_end": 5,
+          "access": "native_fulltext",
+          "index": "htxt1"
+        }
+      ]
+    },
+    {
+      "query": "before  after",
+      "limit": 5,
+      "hits": [
+        {
+          "row_index": 0,
+          "byte_start": 0,
+          "byte_end": 12,
+          "access": "native_fulltext",
+          "index": "htxt1"
+        },
+        {
+          "row_index": 5,
+          "byte_start": 0,
+          "byte_end": 13,
+          "access": "native_fulltext",
+          "index": "htxt1"
+        },
+        {
+          "row_index": 5,
+          "byte_start": 14,
+          "byte_end": 26,
+          "access": "native_fulltext",
+          "index": "htxt1"
+        }
+      ]
+    },
+    {
+      "query": "before after",
+      "limit": 1,
+      "hits": [
+        {
+          "row_index": 0,
+          "byte_start": 0,
+          "byte_end": 12,
+          "access": "native_fulltext",
+          "index": "htxt1"
+        }
+      ]
+    },
+    {
+      "query": "after before",
+      "limit": 5,
+      "hits": [
+        {
+          "row_index": 5,
+          "byte_start": 8,
+          "byte_end": 20,
+          "access": "native_fulltext",
+          "index": "htxt1"
+        }
+      ]
+    },
+    {
+      "query": "z",
+      "limit": 5,
+      "hits": [
+        {
+          "row_index": 2,
+          "byte_start": 7,
+          "byte_end": 8,
+          "access": "native_fulltext",
+          "index": "htxt1"
+        }
+      ]
+    }
+  ]
+}

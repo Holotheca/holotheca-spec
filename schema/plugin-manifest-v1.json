@@ -8,31 +8,41 @@
   "properties": {
     "id": {
       "type": "string",
+      "maxLength": 64,
       "pattern": "^[a-z0-9][a-z0-9._-]*$"
     },
     "kind": {
-      "enum": ["driver", "index", "query", "transform", "storage", "provider", "access"]
+      "type": "string",
+      "enum": ["driver", "index-am", "operator", "provider"],
+      "description": "The extension point this plugin implements (ADR-0008)."
     },
     "version": {
-      "type": "string"
+      "type": "string",
+      "maxLength": 64
     },
     "abi": {
-      "const": 1
+      "const": 2
+    },
+    "isolation": {
+      "const": "none",
+      "description": "v1 only supports in-process execution; a process tier will report \"process\"."
     },
     "capabilities": {
       "type": "array",
-      "items": { "type": "string" }
+      "items": { "type": "string", "minLength": 1, "maxLength": 128 }
     },
     "query_ops": {
       "type": "array",
-      "items": { "type": "string" }
+      "items": { "type": "string", "minLength": 1, "maxLength": 64 }
     },
     "requires": {
       "type": "array",
-      "items": { "type": "string" }
+      "items": { "type": "string", "minLength": 1, "maxLength": 128 }
     },
     "kernel": {
-      "type": "string"
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
     }
   }
 }

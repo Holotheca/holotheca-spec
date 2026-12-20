@@ -1,0 +1,174 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://holotheca.local/schema/history-v1.json",
+  "title": "Holotheca history protocol v1 (fixture + runtime manifests)",
+  "description": "Shapes used by docs/history-v1.md. Runtime manifests: holo.history.commit.v1, holo.history.state.v1, holo.history.trim.v1; fixture: holo.history.cases.v1. Checked by tests/check_history.py (fixture) and the C implementation (runtime).",
+  "oneOf": [
+    {"$ref": "#/$defs/fixture"},
+    {"$ref": "#/$defs/commit"},
+    {"$ref": "#/$defs/state"},
+    {"$ref": "#/$defs/trim"}
+  ],
+  "$defs": {
+    "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "commitName": {"type": "string", "pattern": "^c-[0-9]{4,}$"},
+    "volumeName": {"type": "string", "pattern": "^vol-[0-9]{4,}$"},
+    "treeEntry": {
+      "type": "object",
+      "required": ["path", "blob", "size", "kind"],
+      "properties": {
+        "path": {"type": "string", "minLength": 1},
+        "blob": {"$ref": "#/$defs/sha256"},
+        "size": {"type": "integer", "minimum": 0},
+        "kind": {"enum": ["text", "binary"]},
+        "volume": {"$ref": "#/$defs/volumeName"},
+        "store": {"enum": ["pool"]}
+      },
+      "allOf": [
+        {"if": {"required": ["store"], "properties": {"store": {"const": "pool"}}},
+         "then": {"not": {"required": ["volume"]}},
+         "else": {"required": ["volume"]}}
+      ],
+      "additionalProperties": false
+    },
+    "commit": {
+      "type": "object",
+      "required": ["format", "commit", "seq", "parent", "created_at", "message", "mode_at_commit", "tree"],
+      "properties": {
+        "format": {"const": "holo.history.commit.v1"},
+        "commit": {"$ref": "#/$defs/commitName"},
+        "seq": {"type": "integer", "minimum": 1},
+        "parent": {"oneOf": [{"$ref": "#/$defs/commitName"}, {"type": "null"}]},
+        "created_at": {"type": "string"},
+        "message": {"type": "string"},
+        "mode_at_commit": {"enum": ["full", "light", "none"]},
+        "tree": {"type": "array", "items": {"$ref": "#/$defs/treeEntry"}}
+      },
+      "additionalProperties": false
+    },
+    "state": {
+      "type": "object",
+      "required": ["format", "repo_id", "mode", "light_keep", "light_partial", "floor"],
+      "properties": {
+        "format": {"const": "holo.history.state.v1"},
+        "repo_id": {"type": "string", "minLength": 1},
+        "mode": {"enum": ["full", "light", "none"]},
+        "light_keep": {"type": "integer", "minimum": 1},
+        "light_partial": {"type": "integer", "minimum": 0},
+        "floor": {"type": "integer", "minimum": 1}
+      },
+      "additionalProperties": false
+    },
+    "trim": {
+      "type": "object",
+      "required": ["format", "commit", "trimmed"],
+      "properties": {
+        "format": {"const": "holo.history.trim.v1"},
+        "commit": {"$ref": "#/$defs/commitName"},
+        "trimmed": {"type": "array", "items": {"type": "string"}, "uniqueItems": true}
+      },
+      "additionalProperties": false
+    },
+    "fixtureObject": {
+      "type": "object",
+      "required": ["path", "kind", "volume", "content"],
+      "properties": {
+        "path": {"type": "string", "minLength": 1},
+        "kind": {"enum": ["text", "binary"]},
+        "volume": {"$ref": "#/$defs/volumeName"},
+        "content": {"type": "string", "minLength": 1}
+      },
+      "additionalProperties": false
+    },
+    "fixtureCommit": {
+      "type": "object",
+      "required": ["seq", "message", "parent", "objects"],
+      "properties": {
+        "seq": {"type": "integer", "minimum": 1},
+        "message": {"type": "string"},
+        "parent": {"oneOf": [{"$ref": "#/$defs/commitName"}, {"type": "null"}]},
+        "objects": {"type": "array", "items": {"$ref": "#/$defs/fixtureObject"}}
+      },
+      "additionalProperties": false
+    },
+    "states": {
+      "type": "object",
+      "additionalProperties": {"enum": ["recoverable", "partial", "record_only", "offline", "corrupt", "hidden"]}
+    },
+    "fixture": {
+      "type": "object",
+      "required": ["schema", "spec", "modes", "commits", "cases", "transitions", "protection", "invariants"],
+      "properties": {
+        "schema": {"const": "holo.history.cases.v1"},
+        "spec": {"const": "history-v1"},
+        "note": {"type": "string"},
+        "modes": {
+          "type": "object",
+          "required": ["full", "light", "none"],
+          "additionalProperties": {"type": "object"}
+        },
+        "commits": {"type": "array", "minItems": 3, "items": {"$ref": "#/$defs/fixtureCommit"}},
+        "cases": {
+          "type": "array",
+          "minItems": 5,
+          "items": {
+            "type": "object",
+            "required": ["name", "mode", "current", "floor", "expect"],
+            "properties": {
+              "name": {"type": "string"},
+              "mode": {"enum": ["full", "light", "none"]},
+              "current": {"type": "integer", "minimum": 1},
+              "floor": {"type": "integer", "minimum": 1},
+              "light_keep": {"type": "integer", "minimum": 1},
+              "light_partial": {"type": "integer", "minimum": 0},
+              "trimmed": {"type": "object", "additionalProperties": {"type": "array", "items": {"type": "string"}}},
+              "missing_volumes": {"type": "array", "items": {"$ref": "#/$defs/volumeName"}},
+              "corrupt_volumes": {"type": "array", "items": {"$ref": "#/$defs/volumeName"}},
+              "extra_commits": {"type": "array", "items": {"$ref": "#/$defs/fixtureCommit"}},
+              "expect": {
+                "type": "object",
+                "required": ["visible", "states"],
+                "properties": {
+                  "visible": {"type": "array", "items": {"$ref": "#/$defs/commitName"}},
+                  "states": {"$ref": "#/$defs/states"}
+                }
+              }
+            }
+          }
+        },
+        "transitions": {
+          "type": "array",
+          "minItems": 6,
+          "items": {
+            "type": "object",
+            "required": ["name", "from", "to", "current", "floor_before", "floor_after", "expect"],
+            "properties": {
+              "name": {"type": "string"},
+              "from": {"enum": ["full", "light", "none"]},
+              "to": {"enum": ["full", "light", "none"]},
+              "current": {"type": "integer", "minimum": 1},
+              "floor_before": {"type": "integer", "minimum": 1},
+              "floor_after": {"type": "integer", "minimum": 1},
+              "light_keep": {"type": "integer", "minimum": 1},
+              "light_partial": {"type": "integer", "minimum": 0},
+              "trimmed": {"type": "object", "additionalProperties": {"type": "array", "items": {"type": "string"}}},
+              "extra_commits": {"type": "array", "items": {"$ref": "#/$defs/fixtureCommit"}},
+              "expect": {
+                "type": "object",
+                "required": ["visible_after", "states_after", "resurrected"],
+                "properties": {
+                  "visible_after": {"type": "array", "items": {"$ref": "#/$defs/commitName"}},
+                  "states_after": {"$ref": "#/$defs/states"},
+                  "resurrected": {"type": "array", "maxItems": 0}
+                }
+              }
+            }
+          }
+        },
+        "protection": {"type": "object", "minProperties": 10, "additionalProperties": {"type": "string", "minLength": 1}},
+        "invariants": {"type": "object", "minProperties": 12, "additionalProperties": {"const": true}},
+        "forbidden": {"type": "object"}
+      }
+    }
+  }
+}

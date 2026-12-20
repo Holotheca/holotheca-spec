@@ -1,0 +1,323 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://holotheca.dev/schema/region-table-v1.json",
+  "title": "Holotheca region table v1 (holo.region-table.v1)",
+  "description": "Strict JSON Schema for one region table (A03 / M4.2), the formal schema for the region table left open by docs/object-refs-v1.md section 12.3(2). A table pins one text version (unit@generation, optionally a snapshot), its logical pages.tsv bytes, page images and block-level regions. Canonical bytes are UTF-8 without BOM, keys sorted by code point, separators ',' and ':', no insignificant whitespace, no trailing newline (docs/region-table-v1.md section 2.1). The schema enforces shape and closed field sets; semantic rules (text length/digest/UTF-8/CRLF, row alignment, unique region mapping, rect component upper bound and overflow-safe bounds against declared page images, image decode/digests, availability states, version pins, precision claims beyond block) are enforced by the reader and by tests/check_region_table.py. Identity guards (K1 section 2.2(4); same codes/order in A01/A02/reader): snapshot ids starting with cursor (case-insensitive) are rejected CURSOR_NOT_IDENTITY; region/page object ids in chunk/volume form (*.chunk, *.holoset, *.part-*) are rejected VOLUME_NOT_IDENTITY and part-NNNN PART_NOT_IDENTITY; the schema excludes those forms structurally, the reader returns the dedicated identity codes before pattern checks. Block-only precision: only whole-block rectangles exist; any char/word/line box field (char_box, bbox, ...) is rejected PRECISION_CLAIM_VIOLATION and therefore excluded here as an unknown property.",
+  "type": "object",
+  "required": [
+    "format",
+    "repo",
+    "text_version",
+    "text",
+    "image_retention",
+    "precision",
+    "no_character_boxes",
+    "coordinate_space",
+    "page_images",
+    "region_images",
+    "regions"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "format": {
+      "const": "holo.region-table.v1",
+      "description": "Table format version. Readers must reject any other value with REGION_TABLE_FORMAT_UNKNOWN; v1 is closed and never guesses."
+    },
+    "repo": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$",
+      "not": { "pattern": "\\.chunk|\\.part-|\\.holoset$" },
+      "description": "Logical repository name owning the text version (not a path, URL, volume or mutable pointer). The reader rejects URL/path/volume forms with URL_NOT_IDENTITY/PATH_NOT_IDENTITY/VOLUME_NOT_IDENTITY and other invalid forms with REPO_ID_INVALID."
+    },
+    "repo_kind": {
+      "type": "string",
+      "enum": ["local", "external"],
+      "default": "local",
+      "description": "Availability context default only: external repos default to offline (EXTERNAL_REPO_OFFLINE), local repos to mounted. May be overridden by the caller's repo_status."
+    },
+    "text_version": {
+      "description": "Immutable text version pin: unit@generation, optionally pinned to a snapshot (K1 section 2.2). CURRENT/FALLBACK/latest/'*' are forbidden.",
+      "oneOf": [
+        {
+          "type": "object",
+          "required": ["kind", "unit", "generation"],
+          "additionalProperties": false,
+          "properties": {
+            "kind": { "const": "generation" },
+            "unit": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$"
+            },
+            "generation": {
+              "type": "string",
+              "pattern": "^gen-[0-9]{4,}$",
+              "maxLength": 127
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["kind", "unit", "generation", "snapshot"],
+          "additionalProperties": false,
+          "properties": {
+            "kind": { "const": "snapshot" },
+            "unit": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$"
+            },
+            "generation": {
+              "type": "string",
+              "pattern": "^gen-[0-9]{4,}$",
+              "maxLength": 127
+            },
+            "snapshot": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$",
+              "not": { "pattern": "^[Cc][Uu][Rr][Ss][Oo][Rr]" },
+              "description": "Immutable snapshot id. CURRENT/FALLBACK/latest (case-insensitive) and '*' are rejected with MUTABLE_CURRENT_FORBIDDEN; ids starting with cursor (case-insensitive) are call cursors and are rejected CURSOR_NOT_IDENTITY; URL/path forms are URL_NOT_IDENTITY/PATH_NOT_IDENTITY; all before lookup."
+            }
+          }
+        }
+      ]
+    },
+    "text": {
+      "type": "object",
+      "required": ["source", "bytes", "sha256", "encoding", "line_ending"],
+      "additionalProperties": false,
+      "description": "Logical text file (payload/pages.tsv) declaration. Data rows are '<page>\\t<doc>\\t<region>\\t<text>\\r\\n'; offsets in regions[] are byte offsets into this file (K1 section 5).",
+      "properties": {
+        "source": {
+          "const": "pages",
+          "description": "Logical byte space name; v1 only supports the unit's pages.tsv ('pages')."
+        },
+        "path": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 511,
+          "description": "Optional relative storage path under the map root; used only when text bytes are not supplied directly. Must be a safe relative path (no drive, no leading slash, no '.'/'..' segments)."
+        },
+        "bytes": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Logical text length in bytes; must equal the actual bytes."
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$",
+          "description": "sha256 of the logical text bytes; a mismatch is DIGEST_MISMATCH (wrong version/corrupt text)."
+        },
+        "encoding": { "const": "utf-8" },
+        "line_ending": {
+          "const": "crlf",
+          "description": "K1 section 5.1 row layout requires CRLF; LF-only or bare CR is TABLE_CORRUPT."
+        }
+      }
+    },
+    "image_retention": {
+      "type": "string",
+      "enum": ["page-preserving", "text-only", "region-only"],
+      "description": "page-preserving: page images are retained (a declared-but-absent page is a missing page image); text-only: no image bytes at all (IMAGE_TEXT_ONLY_VARIANT); region-only: only region crops are retained, page images are deliberately absent (PAGE_IMAGE_NOT_RETAINED / REGION_IMAGE_MISSING). region-only is the A03 addition; it is never conflated with missing_page_image."
+    },
+    "precision": {
+      "const": "block",
+      "description": "Available precision. v1 carries only whole-block rectangles; line/word/char are rejected PRECISION_CLAIM_VIOLATION and unknown values PRECISION_NOT_AVAILABLE. Missing precision is PRECISION_REQUIRED (enforced by the reader; schema requires the property)."
+    },
+    "no_character_boxes": {
+      "const": true,
+      "description": "Declares that no character/word/line boxes exist. false claims boxes the table cannot carry and is PRECISION_CLAIM_VIOLATION (enforced by the reader)."
+    },
+    "coordinate_space": {
+      "type": "object",
+      "required": ["origin", "x_increases", "y_increases", "unit", "color"],
+      "additionalProperties": false,
+      "description": "Fixed page-image coordinate space (K1 section 6.1): integer pixels, origin top-left, x right, y down, RGB888. Any other value is COORDINATE_SPACE_INVALID.",
+      "properties": {
+        "origin": { "const": "top-left" },
+        "x_increases": { "const": "right" },
+        "y_increases": { "const": "down" },
+        "unit": { "const": "pixel" },
+        "color": { "const": "RGB888" }
+      }
+    },
+    "page_images": {
+      "type": "array",
+      "description": "Declared page images. Must be empty for text-only and region-only retention. A page present in regions[] without a record here is a missing page image in a page-preserving table.",
+      "items": {
+        "type": "object",
+        "required": ["page", "encoding", "path", "bytes", "sha256", "rgb_sha256", "width", "height"],
+        "additionalProperties": false,
+        "properties": {
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Global page number in the text; unique within the table and present in text rows."
+          },
+          "doc": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$",
+            "description": "Optional document id (at most 63 bytes, matching HoloRegionRow.doc[64]); when present it must equal the doc of that page's text rows."
+          },
+          "object": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$",
+            "not": {
+              "anyOf": [
+                { "pattern": "\\.chunk" },
+                { "pattern": "\\.part-" },
+                { "pattern": "\\.holoset$" },
+                { "pattern": "^part-[0-9]+$" },
+                { "pattern": "^[Cc][Uu][Rr][Ss][Oo][Rr]([_-]?[0-9]+)?$" }
+              ]
+            },
+            "description": "Optional A02 page-image object id; defaults to page-%04d (page 7 -> page-0007). Identity guards: chunk/volume names (*.chunk, *.holoset, *.part-*) -> VOLUME_NOT_IDENTITY; part-NNNN -> PART_NOT_IDENTITY; cursor objects -> CURSOR_NOT_IDENTITY; URL/path -> URL_NOT_IDENTITY/PATH_NOT_IDENTITY; other pattern failures -> OBJECT_ID_INVALID."
+          },
+          "encoding": {
+            "type": "string",
+            "enum": ["png", "raw-rgb888"],
+            "description": "Storage encoding. PNG: 8-bit RGB, non-interlaced, filter 0..4; RGB content is the decoded row-major RGB888 bytes."
+          },
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 511,
+            "description": "Safe relative path under the map root (filesystem mode only)."
+          },
+          "bytes": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Storage byte length (PNG file size, or width*height*3 for raw-rgb888)."
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "description": "sha256 of the storage bytes; for raw-rgb888 it must equal rgb_sha256."
+          },
+          "rgb_sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "description": "sha256 of the decoded RGB888 bytes = page-image facet content digest (K1 section 6.1)."
+          },
+          "width": { "type": "integer", "minimum": 1, "maximum": 1048576 },
+          "height": { "type": "integer", "minimum": 1, "maximum": 1048576 }
+        }
+      }
+    },
+    "region_images": {
+      "type": "array",
+      "description": "Retained region crops ('region-image' content = crop RGB888 bytes). Optional pins; empty for text-only. In region-only retention these are the only image bytes retained. A declared record whose file is missing yields REGION_IMAGE_MISSING; a digest/length mismatch yields REGION_IMAGE_MISMATCH.",
+      "items": {
+        "type": "object",
+        "required": ["region", "path", "bytes", "sha256"],
+        "additionalProperties": false,
+        "properties": {
+          "region": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$",
+            "description": "Region id present in regions[]; unique within region_images."
+          },
+          "encoding": {
+            "const": "raw-rgb888",
+            "default": "raw-rgb888",
+            "description": "v1 region-image encoding is raw RGB888 (w*h*3 bytes); other encodings are TABLE_CORRUPT."
+          },
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 511,
+            "description": "Safe relative path under the map root."
+          },
+          "bytes": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Must equal the region rect w*h*3."
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "description": "sha256 of the crop RGB888 bytes (= crop_rgb_sha256)."
+          }
+        }
+      }
+    },
+    "regions": {
+      "type": "array",
+      "description": "Block-level regions, sorted by line_start and non-overlapping; each span is row-aligned in pages.tsv. An empty array is valid and maps every hit to UNKNOWN_REGION (never to 'no hits').",
+      "items": {
+        "type": "object",
+        "required": ["region", "page", "doc", "line_start", "line_end", "rect", "precision"],
+        "additionalProperties": false,
+        "properties": {
+          "region": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$",
+            "not": {
+              "anyOf": [
+                { "pattern": "\\.chunk" },
+                { "pattern": "\\.part-" },
+                { "pattern": "\\.holoset$" },
+                { "pattern": "^part-[0-9]+$" },
+                { "pattern": "^[Cc][Uu][Rr][Ss][Oo][Rr]([_-]?[0-9]+)?$" }
+              ]
+            },
+            "description": "Region id (also the A02 region object id); unique within the table. Identity guards: chunk/volume names (*.chunk, *.holoset, *.part-*) -> VOLUME_NOT_IDENTITY; part-NNNN -> PART_NOT_IDENTITY; cursor objects -> CURSOR_NOT_IDENTITY; URL/path -> URL_NOT_IDENTITY/PATH_NOT_IDENTITY; other pattern failures -> OBJECT_ID_INVALID."
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Global page number; must match the page column of every covered text row."
+          },
+          "doc": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,62}$",
+            "description": "Document id (at most 63 bytes, matching HoloRegionRow.doc[64]); must match the doc column of every covered text row."
+          },
+          "line_start": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Byte offset of the region's first data-row head (including the page column); must equal a row line_start."
+          },
+          "line_end": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Byte offset after the last covered row's CRLF; must equal a row line_end and satisfy line_start < line_end."
+          },
+          "rect": {
+            "type": "array",
+            "prefixItems": [
+              { "type": "integer", "minimum": 0, "maximum": 2147483647 },
+              { "type": "integer", "minimum": 0, "maximum": 2147483647 },
+              { "type": "integer", "minimum": 1, "maximum": 2147483647 },
+              { "type": "integer", "minimum": 1, "maximum": 2147483647 }
+            ],
+            "minItems": 4,
+            "maxItems": 4,
+            "description": "[x, y, w, h] whole-block rectangle in page-image pixels (half-open, no subpixels, no rounding out). Each component is at most 2147483647 (2^31-1, the feasible-integer upper bound shared with the reader; values above are RECT_OUT_OF_BOUNDS, not accepted). Must satisfy x+w <= page width and y+h <= page height when the page image is declared (checked overflow-safely by the reader)."
+          },
+          "precision": {
+            "const": "block",
+            "description": "Available precision for this region; v1 is block only. Missing -> PRECISION_REQUIRED; finer -> PRECISION_CLAIM_VIOLATION."
+          }
+        }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "image_retention": { "const": "text-only" } }, "required": ["image_retention"] },
+      "then": {
+        "properties": {
+          "page_images": { "maxItems": 0 },
+          "region_images": { "maxItems": 0 }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "image_retention": { "const": "region-only" } }, "required": ["image_retention"] },
+      "then": {
+        "properties": {
+          "page_images": { "maxItems": 0 }
+        }
+      }
+    }
+  ]
+}

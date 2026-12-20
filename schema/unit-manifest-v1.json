@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://holotheca.dev/schema/unit-manifest-v1.json",
+  "title": "Holotheca unit manifest",
+  "type": "object",
+  "required": ["id", "kind", "version", "driver", "payload"],
+  "additionalProperties": true,
+  "properties": {
+    "id": {
+      "type": "string",
+      "maxLength": 64,
+      "pattern": "^[a-z0-9][a-z0-9._-]*$"
+    },
+    "kind": {
+      "const": "unit"
+    },
+    "version": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
+    },
+    "driver": {
+      "type": "string",
+      "maxLength": 64,
+      "pattern": "^[a-z0-9][a-z0-9._-]*$",
+      "description": "Plugin id that must be loaded before this unit can be bound."
+    },
+    "payload": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1024,
+      "pattern": "^[^/\\\\]",
+      "description": "Driver-private path relative to the generation root (no leading slash, no ..)."
+    },
+    "capabilities": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1, "maxLength": 128 },
+      "description": "Declared capabilities; effective requires driver observation."
+    },
+    "checksums": {
+      "type": "object",
+      "propertyNames": {
+        "maxLength": 1024,
+        "pattern": "^(?!.*\\.\\.)[^/\\\\:][^\\\\]*$"
+      },
+      "additionalProperties": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+      "description": "sha256 per file, relative to the generation root. Verified by `htc verify`."
+    }
+  }
+}

@@ -1,0 +1,122 @@
+{
+  "description": "Minimal htxt1 column fixture; rows are values below.",
+  "version": 1,
+  "doc_count": 7,
+  "term_count": 8,
+  "token_count": 15,
+  "length": 380,
+  "sha256": "381be2e5cdb64ef45fdf8e4d05ce8960d1a8abb43bb4b973d61fc2d5dfc655db",
+  "values": [
+    "",
+    "AA aa",
+    "a a a",
+    "AbcdefghijklmnopQR x",
+    "西 周，西周",
+    "Jar Jar Jar",
+    null
+  ],
+  "queries": [
+    {
+      "query": "AA aa",
+      "limit": 10,
+      "hits": [
+        {
+          "row_index": 1,
+          "byte_start": 0,
+          "byte_end": 5
+        }
+      ]
+    },
+    {
+      "query": "a a",
+      "limit": 10,
+      "hits": [
+        {
+          "row_index": 2,
+          "byte_start": 0,
+          "byte_end": 3
+        },
+        {
+          "row_index": 2,
+          "byte_start": 2,
+          "byte_end": 5
+        }
+      ]
+    },
+    {
+      "query": "abcdefghijklmno x",
+      "limit": 10,
+      "hits": [
+        {
+          "row_index": 3,
+          "byte_start": 0,
+          "byte_end": 20
+        }
+      ]
+    },
+    {
+      "query": "西周",
+      "limit": 10,
+      "hits": [
+        {
+          "row_index": 4,
+          "byte_start": 0,
+          "byte_end": 7
+        },
+        {
+          "row_index": 4,
+          "byte_start": 10,
+          "byte_end": 16
+        }
+      ]
+    },
+    {
+      "query": "西 周",
+      "limit": 10,
+      "hits": [
+        {
+          "row_index": 4,
+          "byte_start": 0,
+          "byte_end": 7
+        },
+        {
+          "row_index": 4,
+          "byte_start": 10,
+          "byte_end": 16
+        }
+      ]
+    },
+    {
+      "query": "西，周",
+      "limit": 10,
+      "hits": []
+    },
+    {
+      "query": "jar jar",
+      "limit": 10,
+      "hits": [
+        {
+          "row_index": 5,
+          "byte_start": 0,
+          "byte_end": 7
+        },
+        {
+          "row_index": 5,
+          "byte_start": 4,
+          "byte_end": 11
+        }
+      ]
+    },
+    {
+      "query": "jar jar",
+      "limit": 1,
+      "hits": [
+        {
+          "row_index": 5,
+          "byte_start": 0,
+          "byte_end": 7
+        }
+      ]
+    }
+  ]
+}

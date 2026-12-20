@@ -1,0 +1,132 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://holotheca.invalid/schema/index-v1.json",
+  "title": "Holotheca compressed text index v1 (holotext-v1)",
+  "description": "Closed JSON shapes for <store>/index/textv1/g-NNNN/manifest.json and <store>/index/textv1/mounts.json. See docs/index-v1.md. Binary volume layout is specified there; additional invariants (identity recomputation, coverage, segment hashes, posting decoding) are enforced by tests/check_index.py and the C component.",
+  "oneOf": [
+    { "$ref": "#/$defs/manifest" },
+    { "$ref": "#/$defs/registry" }
+  ],
+  "$defs": {
+    "sha256hex": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "u64": { "type": "integer", "minimum": 0, "maximum": 18446744073709551615 },
+    "u32": { "type": "integer", "minimum": 0, "maximum": 4294967295 },
+    "gen": { "type": "string", "pattern": "^g-[0-9]{4,}$" },
+    "volFile": { "type": "string", "minLength": 6, "maxLength": 128, "pattern": "^[A-Za-z0-9._-]+\\.hidx$" },
+    "field": { "type": "string", "minLength": 1, "maxLength": 255 },
+    "model": { "type": "string", "minLength": 1, "maxLength": 63 },
+    "mapping": { "type": "string", "minLength": 1, "maxLength": 63 },
+    "algorithm": { "type": "string", "minLength": 1, "maxLength": 31 },
+    "binding": {
+      "type": "object",
+      "properties": {
+        "format": { "const": "holotext-v1" },
+        "version": { "const": 1 },
+        "model": { "$ref": "#/$defs/model" },
+        "model_version": { "type": "integer", "minimum": 0 },
+        "mapping": { "$ref": "#/$defs/mapping" },
+        "field": { "$ref": "#/$defs/field" },
+        "tokenizer": { "type": "integer", "minimum": 1 },
+        "algorithm": { "$ref": "#/$defs/algorithm" },
+        "definition_id": { "$ref": "#/$defs/sha256hex" },
+        "identity_sha256": { "$ref": "#/$defs/sha256hex" }
+      },
+      "required": ["format", "version", "model", "model_version", "mapping", "field", "tokenizer", "algorithm", "definition_id", "identity_sha256"],
+      "additionalProperties": false
+    },
+    "source": {
+      "type": "object",
+      "description": "Fast source freshness metadata. size and sample_sha256 must agree with nodes.jsonl; content_sha256 (in the manifest) is the authoritative digest; mtime_ns is informational and excluded from identity.",
+      "properties": {
+        "size": { "$ref": "#/$defs/u64" },
+        "mtime_ns": { "$ref": "#/$defs/u64" },
+        "sample_sha256": { "$ref": "#/$defs/sha256hex" }
+      },
+      "required": ["size", "mtime_ns", "sample_sha256"],
+      "additionalProperties": false
+    },
+    "segment": {
+      "type": "object",
+      "properties": {
+        "file": { "$ref": "#/$defs/volFile" },
+        "sha256": { "$ref": "#/$defs/sha256hex" },
+        "bytes": { "$ref": "#/$defs/u64", "minimum": 128 },
+        "doc_first": { "$ref": "#/$defs/u32" },
+        "doc_count": { "$ref": "#/$defs/u32", "minimum": 1 },
+        "postings": { "$ref": "#/$defs/u64" },
+        "tokens": { "$ref": "#/$defs/u64", "minimum": 1 }
+      },
+      "required": ["file", "sha256", "bytes", "doc_first", "doc_count", "postings", "tokens"],
+      "additionalProperties": false
+    },
+    "manifest": {
+      "type": "object",
+      "description": "Generation manifest. Segments are contiguous from doc 0 and cover doc_count; sums of segment postings/tokens equal the top-level totals; definition_id and identity_sha256 must recompute exactly (docs/index-v1.md section 5). tokens is the sum of segment-local dictionary entries (a token present in two segments counts twice).",
+      "properties": {
+        "format": { "const": "holotext-v1" },
+        "version": { "const": 1 },
+        "model": { "$ref": "#/$defs/model" },
+        "model_version": { "type": "integer", "minimum": 0 },
+        "mapping": { "$ref": "#/$defs/mapping" },
+        "field": { "$ref": "#/$defs/field" },
+        "tokenizer": { "type": "integer", "minimum": 1 },
+        "algorithm": { "$ref": "#/$defs/algorithm" },
+        "definition_id": { "$ref": "#/$defs/sha256hex" },
+        "content_sha256": { "$ref": "#/$defs/sha256hex" },
+        "doc_count": { "$ref": "#/$defs/u64" },
+        "postings": { "$ref": "#/$defs/u64" },
+        "tokens": { "$ref": "#/$defs/u64" },
+        "source": { "$ref": "#/$defs/source" },
+        "segments": {
+          "type": "array",
+          "maxItems": 4096,
+          "items": { "$ref": "#/$defs/segment" }
+        },
+        "identity_sha256": { "$ref": "#/$defs/sha256hex" },
+        "created_utc": { "type": "string", "minLength": 1, "maxLength": 31 },
+        "generator": { "type": "string", "minLength": 1, "maxLength": 63 }
+      },
+      "required": ["format", "version", "model", "model_version", "mapping", "field", "tokenizer", "algorithm", "definition_id", "content_sha256", "doc_count", "postings", "tokens", "source", "segments", "identity_sha256", "created_utc", "generator"],
+      "additionalProperties": false
+    },
+    "mount": {
+      "type": "object",
+      "description": "A named mount. The ten binding fields must equal the manifest of dir. dir and previous are generation directory names, not identity; the directory named by dir must exist for exists=true.",
+      "properties": {
+        "name": { "type": "string", "pattern": "^[A-Za-z0-9._-]{1,32}$" },
+        "dir": { "$ref": "#/$defs/gen" },
+        "previous": { "type": "string", "pattern": "^(g-[0-9]{4,})?$" },
+        "field": { "$ref": "#/$defs/field" },
+        "model": { "$ref": "#/$defs/model" },
+        "model_version": { "type": "integer", "minimum": 0 },
+        "mapping": { "$ref": "#/$defs/mapping" },
+        "format": { "const": "holotext-v1" },
+        "version": { "const": 1 },
+        "tokenizer": { "type": "integer", "minimum": 1 },
+        "algorithm": { "$ref": "#/$defs/algorithm" },
+        "definition_id": { "$ref": "#/$defs/sha256hex" },
+        "identity_sha256": { "$ref": "#/$defs/sha256hex" },
+        "created_utc": { "type": "string", "minLength": 1, "maxLength": 31 }
+      },
+      "required": ["name", "dir", "previous", "field", "model", "model_version", "mapping", "format", "version", "tokenizer", "algorithm", "definition_id", "identity_sha256", "created_utc"],
+      "additionalProperties": false
+    },
+    "registry": {
+      "type": "object",
+      "description": "index/textv1/mounts.json. next_gen is strictly greater than every generation number named by any dir/previous. active is a mount name or the empty string (nothing active). Mount names and dirs are unique.",
+      "properties": {
+        "format": { "const": "holotext-mounts-v1" },
+        "version": { "const": 1 },
+        "next_gen": { "type": "integer", "minimum": 1 },
+        "active": { "type": "string", "pattern": "^([A-Za-z0-9._-]{1,32})?$" },
+        "mounts": {
+          "type": "array",
+          "maxItems": 256,
+          "items": { "$ref": "#/$defs/mount" }
+        }
+      },
+      "required": ["format", "version", "next_gen", "active", "mounts"],
+      "additionalProperties": false
+    }
+  }
+}

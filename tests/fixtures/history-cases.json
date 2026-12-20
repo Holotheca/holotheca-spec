@@ -1,0 +1,582 @@
+{
+  "schema": "holo.history.cases.v1",
+  "spec": "history-v1",
+  "note": "WP03/C01 three-mode history truth table. Three OCR versions (c-0001 v1, c-0002 v2, c-0003 v3) plus a restored/next version c-0004. States are derived by tests/check_history.py from the rules in docs/history-v1.md, never trusted as input.",
+  "modes": {
+    "full": {
+      "visible": "seq>=floor",
+      "retain": "all"
+    },
+    "light": {
+      "visible": "seq>=floor",
+      "light_keep": 1,
+      "light_partial": 1,
+      "text_suffixes": [
+        ".txt",
+        ".md"
+      ],
+      "text_prefixes": [
+        "ocr/"
+      ]
+    },
+    "none": {
+      "visible": "current_only",
+      "retain": "current_only"
+    }
+  },
+  "commits": [
+    {
+      "seq": 1,
+      "message": "ocr v1",
+      "parent": null,
+      "objects": [
+        {
+          "path": "ocr/page-0001.txt",
+          "kind": "text",
+          "volume": "vol-0001",
+          "content": "ocr-v1"
+        },
+        {
+          "path": "image/page-0001.bin",
+          "kind": "binary",
+          "volume": "vol-0001",
+          "content": "image-v1"
+        }
+      ]
+    },
+    {
+      "seq": 2,
+      "message": "ocr v2",
+      "parent": "c-0001",
+      "objects": [
+        {
+          "path": "ocr/page-0001.txt",
+          "kind": "text",
+          "volume": "vol-0002",
+          "content": "ocr-v2"
+        },
+        {
+          "path": "image/page-0001.bin",
+          "kind": "binary",
+          "volume": "vol-0001",
+          "content": "image-v1"
+        }
+      ]
+    },
+    {
+      "seq": 3,
+      "message": "ocr v3",
+      "parent": "c-0002",
+      "objects": [
+        {
+          "path": "ocr/page-0001.txt",
+          "kind": "text",
+          "volume": "vol-0003",
+          "content": "ocr-v3"
+        },
+        {
+          "path": "image/page-0001.bin",
+          "kind": "binary",
+          "volume": "vol-0003",
+          "content": "image-v2"
+        }
+      ]
+    }
+  ],
+  "cases": [
+    {
+      "name": "full_all_recoverable",
+      "mode": "full",
+      "current": 3,
+      "floor": 1,
+      "expect": {
+        "visible": [
+          "c-0001",
+          "c-0002",
+          "c-0003"
+        ],
+        "states": {
+          "c-0001": "recoverable",
+          "c-0002": "recoverable",
+          "c-0003": "recoverable"
+        }
+      }
+    },
+    {
+      "name": "light_record_partial_recoverable",
+      "mode": "light",
+      "light_keep": 1,
+      "light_partial": 1,
+      "current": 3,
+      "floor": 1,
+      "expect": {
+        "visible": [
+          "c-0001",
+          "c-0002",
+          "c-0003"
+        ],
+        "states": {
+          "c-0001": "record_only",
+          "c-0002": "partial",
+          "c-0003": "recoverable"
+        }
+      }
+    },
+    {
+      "name": "light_keep2_oldest_partial",
+      "mode": "light",
+      "light_keep": 2,
+      "light_partial": 1,
+      "current": 3,
+      "floor": 1,
+      "expect": {
+        "visible": [
+          "c-0001",
+          "c-0002",
+          "c-0003"
+        ],
+        "states": {
+          "c-0001": "partial",
+          "c-0002": "recoverable",
+          "c-0003": "recoverable"
+        }
+      }
+    },
+    {
+      "name": "none_only_current_visible",
+      "mode": "none",
+      "current": 3,
+      "floor": 3,
+      "expect": {
+        "visible": [
+          "c-0003"
+        ],
+        "states": {
+          "c-0001": "hidden",
+          "c-0002": "hidden",
+          "c-0003": "recoverable"
+        }
+      }
+    },
+    {
+      "name": "full_missing_volume_is_offline",
+      "mode": "full",
+      "current": 3,
+      "floor": 1,
+      "missing_volumes": [
+        "vol-0001"
+      ],
+      "expect": {
+        "visible": [
+          "c-0001",
+          "c-0002",
+          "c-0003"
+        ],
+        "states": {
+          "c-0001": "offline",
+          "c-0002": "offline",
+          "c-0003": "recoverable"
+        }
+      }
+    },
+    {
+      "name": "light_missing_current_volume_is_offline",
+      "mode": "light",
+      "light_keep": 1,
+      "light_partial": 1,
+      "current": 3,
+      "floor": 1,
+      "missing_volumes": [
+        "vol-0003"
+      ],
+      "expect": {
+        "visible": [
+          "c-0001",
+          "c-0002",
+          "c-0003"
+        ],
+        "states": {
+          "c-0001": "record_only",
+          "c-0002": "partial",
+          "c-0003": "offline"
+        }
+      }
+    },
+    {
+      "name": "light_corrupt_volume",
+      "mode": "light",
+      "light_keep": 1,
+      "light_partial": 1,
+      "current": 3,
+      "floor": 1,
+      "corrupt_volumes": [
+        "vol-0002"
+      ],
+      "expect": {
+        "visible": [
+          "c-0001",
+          "c-0002",
+          "c-0003"
+        ],
+        "states": {
+          "c-0001": "record_only",
+          "c-0002": "corrupt",
+          "c-0003": "recoverable"
+        }
+      }
+    },
+    {
+      "name": "light_after_full_trimmed_stays_trimmed",
+      "mode": "light",
+      "light_keep": 1,
+      "light_partial": 1,
+      "current": 3,
+      "floor": 1,
+      "trimmed": {
+        "c-0001": [
+          "ocr/page-0001.txt",
+          "image/page-0001.bin"
+        ],
+        "c-0002": [
+          "image/page-0001.bin"
+        ]
+      },
+      "expect": {
+        "visible": [
+          "c-0001",
+          "c-0002",
+          "c-0003"
+        ],
+        "states": {
+          "c-0001": "record_only",
+          "c-0002": "partial",
+          "c-0003": "recoverable"
+        }
+      }
+    },
+    {
+      "name": "full_after_light_never_resurrects",
+      "mode": "full",
+      "current": 4,
+      "floor": 1,
+      "trimmed": {
+        "c-0001": [
+          "ocr/page-0001.txt",
+          "image/page-0001.bin"
+        ],
+        "c-0002": [
+          "image/page-0001.bin"
+        ]
+      },
+      "extra_commits": [
+        {
+          "seq": 4,
+          "message": "ocr v4 after returning to full",
+          "parent": "c-0003",
+          "objects": [
+            {
+              "path": "ocr/page-0001.txt",
+              "kind": "text",
+              "volume": "vol-0004",
+              "content": "ocr-v4"
+            },
+            {
+              "path": "image/page-0001.bin",
+              "kind": "binary",
+              "volume": "vol-0004",
+              "content": "image-v3"
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "visible": [
+          "c-0001",
+          "c-0002",
+          "c-0003",
+          "c-0004"
+        ],
+        "states": {
+          "c-0001": "record_only",
+          "c-0002": "partial",
+          "c-0003": "recoverable",
+          "c-0004": "recoverable"
+        }
+      }
+    }
+  ],
+  "transitions": [
+    {
+      "name": "full_to_light",
+      "from": "full",
+      "to": "light",
+      "current": 3,
+      "floor_before": 1,
+      "floor_after": 1,
+      "light_keep": 1,
+      "light_partial": 1,
+      "expect": {
+        "visible_after": [
+          "c-0001",
+          "c-0002",
+          "c-0003"
+        ],
+        "states_after": {
+          "c-0001": "record_only",
+          "c-0002": "partial",
+          "c-0003": "recoverable"
+        },
+        "resurrected": []
+      }
+    },
+    {
+      "name": "light_to_full_no_resurrection",
+      "from": "light",
+      "to": "full",
+      "current": 4,
+      "floor_before": 1,
+      "floor_after": 1,
+      "trimmed": {
+        "c-0001": [
+          "ocr/page-0001.txt",
+          "image/page-0001.bin"
+        ],
+        "c-0002": [
+          "ocr/page-0001.txt",
+          "image/page-0001.bin"
+        ],
+        "c-0003": [
+          "image/page-0001.bin"
+        ]
+      },
+      "extra_commits": [
+        {
+          "seq": 4,
+          "message": "ocr v4 after returning to full",
+          "parent": "c-0003",
+          "objects": [
+            {
+              "path": "ocr/page-0001.txt",
+              "kind": "text",
+              "volume": "vol-0004",
+              "content": "ocr-v4"
+            },
+            {
+              "path": "image/page-0001.bin",
+              "kind": "binary",
+              "volume": "vol-0004",
+              "content": "image-v3"
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "visible_after": [
+          "c-0001",
+          "c-0002",
+          "c-0003",
+          "c-0004"
+        ],
+        "states_after": {
+          "c-0001": "record_only",
+          "c-0002": "record_only",
+          "c-0003": "partial",
+          "c-0004": "recoverable"
+        },
+        "resurrected": []
+      }
+    },
+    {
+      "name": "full_to_none_hides_old_records",
+      "from": "full",
+      "to": "none",
+      "current": 3,
+      "floor_before": 1,
+      "floor_after": 3,
+      "expect": {
+        "visible_after": [
+          "c-0003"
+        ],
+        "states_after": {
+          "c-0001": "hidden",
+          "c-0002": "hidden",
+          "c-0003": "recoverable"
+        },
+        "resurrected": []
+      }
+    },
+    {
+      "name": "light_to_none_hides_old_records",
+      "from": "light",
+      "to": "none",
+      "current": 3,
+      "floor_before": 1,
+      "floor_after": 3,
+      "light_keep": 1,
+      "light_partial": 1,
+      "trimmed": {
+        "c-0001": [
+          "ocr/page-0001.txt",
+          "image/page-0001.bin"
+        ],
+        "c-0002": [
+          "image/page-0001.bin"
+        ]
+      },
+      "expect": {
+        "visible_after": [
+          "c-0003"
+        ],
+        "states_after": {
+          "c-0001": "hidden",
+          "c-0002": "hidden",
+          "c-0003": "recoverable"
+        },
+        "resurrected": []
+      }
+    },
+    {
+      "name": "none_to_full_keeps_floor",
+      "from": "none",
+      "to": "full",
+      "current": 3,
+      "floor_before": 3,
+      "floor_after": 3,
+      "expect": {
+        "visible_after": [
+          "c-0003"
+        ],
+        "states_after": {
+          "c-0001": "hidden",
+          "c-0002": "hidden",
+          "c-0003": "recoverable"
+        },
+        "resurrected": []
+      }
+    },
+    {
+      "name": "none_to_full_new_commit_is_full",
+      "from": "none",
+      "to": "full",
+      "current": 4,
+      "floor_before": 4,
+      "floor_after": 4,
+      "extra_commits": [
+        {
+          "seq": 4,
+          "message": "ocr v4 after none",
+          "parent": "c-0003",
+          "objects": [
+            {
+              "path": "ocr/page-0001.txt",
+              "kind": "text",
+              "volume": "vol-0004",
+              "content": "ocr-v4"
+            },
+            {
+              "path": "image/page-0001.bin",
+              "kind": "binary",
+              "volume": "vol-0004",
+              "content": "image-v3"
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "visible_after": [
+          "c-0004"
+        ],
+        "states_after": {
+          "c-0001": "hidden",
+          "c-0002": "hidden",
+          "c-0003": "hidden",
+          "c-0004": "recoverable"
+        },
+        "resurrected": []
+      }
+    },
+    {
+      "name": "none_to_light_new_commit_follows_light",
+      "from": "none",
+      "to": "light",
+      "current": 4,
+      "floor_before": 4,
+      "floor_after": 4,
+      "light_keep": 1,
+      "light_partial": 1,
+      "extra_commits": [
+        {
+          "seq": 4,
+          "message": "ocr v4 after none",
+          "parent": "c-0003",
+          "objects": [
+            {
+              "path": "ocr/page-0001.txt",
+              "kind": "text",
+              "volume": "vol-0004",
+              "content": "ocr-v4"
+            },
+            {
+              "path": "image/page-0001.bin",
+              "kind": "binary",
+              "volume": "vol-0004",
+              "content": "image-v3"
+            }
+          ]
+        }
+      ],
+      "expect": {
+        "visible_after": [
+          "c-0004"
+        ],
+        "states_after": {
+          "c-0001": "hidden",
+          "c-0002": "hidden",
+          "c-0003": "hidden",
+          "c-0004": "recoverable"
+        },
+        "resurrected": []
+      }
+    }
+  ],
+  "protection": {
+    "current": "never_trimmed_or_deleted",
+    "fallback": "never_trimmed_or_deleted; corrupt_or_missing_fallback_blocks_all_deletion",
+    "explicit_retain": "never_trimmed_or_deleted; blocks switch_to_none; unknown_marker_state_blocks_all_deletion",
+    "active_reader": "pinned commit never trimmed_or_deleted while lease exists",
+    "lock_busy": "zero_change_zero_deletion",
+    "corruption": "zero_deletion_zero_state_change",
+    "missing_volume": "zero_deletion_zero_state_change; reconnect_restores_previous_state",
+    "unknown_entry": "zero_deletion_zero_state_change",
+    "shared_pool_object": "single_repo_gc_never_deletes_pool_bytes",
+    "preview": "read_only_deep_verified_0_not_authorization"
+  },
+  "invariants": {
+    "no_history_never_exposes_old_records": true,
+    "no_history_never_exposes_old_content": true,
+    "return_to_full_never_resurrects_trimmed": true,
+    "return_to_full_never_lowers_floor": true,
+    "light_distinguishes_record_partial_offline_recoverable": true,
+    "missing_volume_is_temporary_not_trim": true,
+    "trim_markers_permanent": true,
+    "explicit_retain_prevents_trim": true,
+    "fallback_and_current_never_trimmed": true,
+    "unknown_or_corrupt_means_zero_deletion": true,
+    "preview_never_authorizes_deletion": true,
+    "reader_lease_protects_commit": true
+  },
+  "forbidden": {
+    "none_after_full": [
+      "c-0001",
+      "c-0002"
+    ],
+    "restore_after_trim": [
+      "c-0001",
+      "c-0002"
+    ],
+    "full_after_light": [
+      "resurrect:c-0001",
+      "resurrect:c-0002"
+    ]
+  }
+}

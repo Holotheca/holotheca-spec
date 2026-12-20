@@ -1,0 +1,317 @@
+{
+  "kind": "holo.volume-set-fixture",
+  "version": 1,
+  "note": "Structural fixture for check_volume_set.py (no files on disk). Object ids are synthetic 64-hex content ids; the validator checks structure/bounds/deps/names/volume totals; the --set mode recomputes real content hashes, UTF-8 text, manifest alias rules and index generation from disk.",
+  "valid_catalog": {
+    "version": 1,
+    "kind": "holovolume",
+    "set_id": "fixture",
+    "generation": 2,
+    "codec": 1,
+    "next_volume": 3,
+    "volumes": [
+      {
+        "id": "vol-0002",
+        "purpose": "text",
+        "manifest": "volumes/vol-0002.json",
+        "manifest_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "parts": [
+          {
+            "path": "volumes/vol-0002.part-0001.chunk",
+            "bytes": 123,
+            "plain_bytes": 15,
+            "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          }
+        ],
+        "chunks": 1,
+        "objects": 1,
+        "bytes": 123,
+        "plain_bytes": 15
+      }
+    ],
+    "retired": [
+      {
+        "id": "vol-0001",
+        "purpose": "text",
+        "manifest": "volumes/vol-0001.json",
+        "manifest_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+        "parts": [
+          {
+            "path": "volumes/vol-0001.part-0001.chunk",
+            "bytes": 120,
+            "plain_bytes": 15,
+            "sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+          }
+        ],
+        "chunks": 1,
+        "objects": 1,
+        "bytes": 120,
+        "plain_bytes": 15
+      }
+    ],
+    "objects": {
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": {
+        "names": [
+          "texts/a.txt"
+        ],
+        "bytes": 10,
+        "kind": "text",
+        "purpose": "text",
+        "deps": [],
+        "segments": [
+          {
+            "volume": "vol-0002",
+            "chunk": 0,
+            "offset": 0,
+            "length": 10,
+            "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          }
+        ]
+      },
+      "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb": {
+        "names": [
+          "notes/b.txt"
+        ],
+        "bytes": 5,
+        "kind": "collation",
+        "purpose": "notes",
+        "deps": [
+          "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        ],
+        "segments": [
+          {
+            "volume": "vol-0002",
+            "chunk": 0,
+            "offset": 10,
+            "length": 5,
+            "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+          }
+        ]
+      }
+    },
+    "index": {
+      "path": "index/text-index.g0002.json",
+      "sha256": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+      "complete": true,
+      "covers": [
+        "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+      ]
+    },
+    "counts": {
+      "volumes": 1,
+      "objects": 2,
+      "bytes": 15,
+      "retired": 1
+    }
+  },
+  "mutations": [
+    {
+      "id": "bad-version",
+      "op": "set",
+      "path": "version",
+      "value": 2,
+      "expect": "version"
+    },
+    {
+      "id": "bad-kind",
+      "op": "set",
+      "path": "kind",
+      "value": "holoset",
+      "expect": "kind"
+    },
+    {
+      "id": "unknown-codec",
+      "op": "set",
+      "path": "codec",
+      "value": 7,
+      "expect": "codec"
+    },
+    {
+      "id": "zero-generation",
+      "op": "set",
+      "path": "generation",
+      "value": 0,
+      "expect": "generation"
+    },
+    {
+      "id": "counts-objects",
+      "op": "set",
+      "path": "counts.objects",
+      "value": 99,
+      "expect": "counts.objects"
+    },
+    {
+      "id": "counts-bytes",
+      "op": "set",
+      "path": "counts.bytes",
+      "value": 99,
+      "expect": "counts.bytes"
+    },
+    {
+      "id": "counts-volumes",
+      "op": "set",
+      "path": "counts.volumes",
+      "value": 9,
+      "expect": "counts.volumes"
+    },
+    {
+      "id": "dangling-dep",
+      "op": "set",
+      "path": "objects.@second.deps",
+      "value": [
+        "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+      ],
+      "expect": "dependency"
+    },
+    {
+      "id": "duplicate-name",
+      "op": "set",
+      "path": "objects.@second.names",
+      "value": [
+        "texts/a.txt"
+      ],
+      "expect": "duplicate name"
+    },
+    {
+      "id": "empty-names",
+      "op": "set",
+      "path": "objects.@first.names",
+      "value": [],
+      "expect": "names"
+    },
+    {
+      "id": "unsafe-name",
+      "op": "set",
+      "path": "objects.@first.names",
+      "value": [
+        "../escape"
+      ],
+      "expect": "unsafe name"
+    },
+    {
+      "id": "unknown-volume",
+      "op": "set",
+      "path": "objects.@first.segments.0.volume",
+      "value": "vol-9999",
+      "expect": "unknown volume"
+    },
+    {
+      "id": "segment-chunk-range",
+      "op": "set",
+      "path": "objects.@first.segments.0.chunk",
+      "value": 5,
+      "expect": "chunk"
+    },
+    {
+      "id": "segment-range",
+      "op": "set",
+      "path": "objects.@first.segments.0.length",
+      "value": 99999,
+      "expect": "exceeds"
+    },
+    {
+      "id": "object-bytes-sum",
+      "op": "set",
+      "path": "objects.@first.bytes",
+      "value": 999,
+      "expect": "segment lengths"
+    },
+    {
+      "id": "single-segment-hash",
+      "op": "set",
+      "path": "objects.@first.segments.0.sha256",
+      "value": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "expect": "single-segment"
+    },
+    {
+      "id": "bad-volume-id",
+      "op": "set",
+      "path": "volumes.0.id",
+      "value": "vol-x",
+      "expect": "volume id"
+    },
+    {
+      "id": "bad-manifest-pin",
+      "op": "set",
+      "path": "volumes.0.manifest_sha256",
+      "value": "xyz",
+      "expect": "manifest_sha256"
+    },
+    {
+      "id": "missing-part",
+      "op": "delete",
+      "path": "volumes.0.parts",
+      "expect": "parts"
+    },
+    {
+      "id": "missing-objects",
+      "op": "delete",
+      "path": "objects",
+      "expect": "objects"
+    },
+    {
+      "id": "retired-id-collides-with-active",
+      "op": "set",
+      "path": "retired.0.id",
+      "value": "vol-0002",
+      "expect": "duplicate volume id"
+    },
+    {
+      "id": "volume-both-active-and-retired",
+      "op": "set",
+      "path": "retired.0.id",
+      "value": "vol-0002",
+      "expect": "duplicate volume id"
+    },
+    {
+      "id": "negative-volume-bytes",
+      "op": "set",
+      "path": "volumes.0.bytes",
+      "value": -5,
+      "expect": "non-negative"
+    },
+    {
+      "id": "negative-volume-plain-bytes",
+      "op": "set",
+      "path": "volumes.0.plain_bytes",
+      "value": -7,
+      "expect": "non-negative"
+    },
+    {
+      "id": "negative-part-bytes",
+      "op": "set",
+      "path": "volumes.0.parts.0.bytes",
+      "value": -1,
+      "expect": "non-negative"
+    },
+    {
+      "id": "negative-retired-plain-bytes",
+      "op": "set",
+      "path": "retired.0.plain_bytes",
+      "value": -1,
+      "expect": "non-negative"
+    },
+    {
+      "id": "volume-bytes-sum-mismatch",
+      "op": "set",
+      "path": "volumes.0.bytes",
+      "value": 999,
+      "expect": "sum of parts"
+    },
+    {
+      "id": "volume-plain-sum-mismatch",
+      "op": "set",
+      "path": "volumes.0.plain_bytes",
+      "value": 999,
+      "expect": "sum of parts"
+    },
+    {
+      "id": "retired-plain-sum-mismatch",
+      "op": "set",
+      "path": "retired.0.plain_bytes",
+      "value": 1,
+      "expect": "sum of parts"
+    }
+  ]
+}

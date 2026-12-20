@@ -1,0 +1,144 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://holotheca.dev/schema/release-v1.json",
+  "title": "Holotheca current-snapshot release manifest (holo.release.v1)",
+  "description": "WP04/release-v1: release.json inside an exported snapshot release. See docs/release-v1.md.",
+  "type": "object",
+  "required": ["format", "release_format", "name", "version", "edition", "created_at",
+               "source", "snapshot", "entries", "set", "volumes", "index",
+               "complete", "standalone", "capabilities", "warnings"],
+  "additionalProperties": false,
+  "properties": {
+    "format": { "const": "holo.release.v1" },
+    "release_format": { "const": 1 },
+    "name": { "$ref": "#/$defs/token" },
+    "version": { "$ref": "#/$defs/token" },
+    "edition": { "enum": ["standalone", "reference"] },
+    "created_at": { "type": "string", "minLength": 20, "maxLength": 32 },
+    "source": {
+      "type": "object",
+      "required": ["history_mode", "commit", "repo_id"],
+      "additionalProperties": false,
+      "properties": {
+        "history_mode": { "enum": ["full", "light", "none"] },
+        "commit": { "type": "string", "pattern": "^c-[0-9]{4,}$" },
+        "repo_id": { "type": "string", "minLength": 1, "maxLength": 200 }
+      }
+    },
+    "snapshot": {
+      "type": "object",
+      "required": ["digest", "objects", "bytes", "unique_blobs", "unique_bytes",
+                   "included_objects", "included_bytes", "external_objects", "missing_objects"],
+      "additionalProperties": false,
+      "properties": {
+        "digest": { "$ref": "#/$defs/hex64" },
+        "objects": { "type": "integer", "minimum": 0 },
+        "bytes": { "type": "integer", "minimum": 0 },
+        "unique_blobs": { "type": "integer", "minimum": 0 },
+        "unique_bytes": { "type": "integer", "minimum": 0 },
+        "included_objects": { "type": "integer", "minimum": 0 },
+        "included_bytes": { "type": "integer", "minimum": 0 },
+        "external_objects": { "type": "integer", "minimum": 0 },
+        "missing_objects": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "entries": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 512,
+      "items": { "$ref": "#/$defs/entry" }
+    },
+    "set": {
+      "type": "object",
+      "required": ["path", "sha256", "generation", "volumes", "objects", "bytes"],
+      "additionalProperties": false,
+      "properties": {
+        "path": { "const": "volume-set.json" },
+        "sha256": { "$ref": "#/$defs/hex64" },
+        "generation": { "type": "integer", "minimum": 1 },
+        "volumes": { "type": "integer", "minimum": 0 },
+        "objects": { "type": "integer", "minimum": 0 },
+        "bytes": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "volumes": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/volume" }
+    },
+    "index": {
+      "type": "object",
+      "required": ["path", "sha256"],
+      "additionalProperties": false,
+      "properties": {
+        "path": { "$ref": "#/$defs/safeRel" },
+        "sha256": { "$ref": "#/$defs/hex64" }
+      }
+    },
+    "complete": { "type": "boolean" },
+    "standalone": { "type": "boolean" },
+    "capabilities": {
+      "type": "object",
+      "required": ["search", "read", "image", "composition", "independent"],
+      "additionalProperties": false,
+      "properties": {
+        "search": { "type": "boolean" },
+        "read": { "type": "boolean" },
+        "image": { "type": "boolean" },
+        "composition": { "type": "boolean" },
+        "independent": { "type": "boolean" }
+      }
+    },
+    "warnings": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "type": "string" },
+      "contains": { "const": "user files may embed their own history; repository export cannot remove it" }
+    }
+  },
+  "$defs": {
+    "hex64": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "token": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$" },
+    "safeRel": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 255,
+      "pattern": "^[^/\\\\:]([^\\\\:]*[^/\\\\:])?$"
+    },
+    "entry": {
+      "type": "object",
+      "required": ["path", "blob", "size", "kind", "store", "state"],
+      "additionalProperties": false,
+      "properties": {
+        "path": { "$ref": "#/$defs/safeRel" },
+        "blob": { "$ref": "#/$defs/hex64" },
+        "size": { "type": "integer", "minimum": 0, "maximum": 67108864 },
+        "kind": { "enum": ["text", "binary"] },
+        "store": { "enum": ["repo", "pool"] },
+        "state": { "enum": ["included", "external", "missing"] },
+        "reason": { "enum": ["shared_pool_reference", "offline", "corrupt", "trimmed_or_unavailable", "locked", "unavailable"] }
+      }
+    },
+    "part": {
+      "type": "object",
+      "required": ["path", "bytes", "plain_bytes", "sha256"],
+      "additionalProperties": false,
+      "properties": {
+        "path": { "$ref": "#/$defs/safeRel" },
+        "bytes": { "type": "integer", "minimum": 0 },
+        "plain_bytes": { "type": "integer", "minimum": 0 },
+        "sha256": { "$ref": "#/$defs/hex64" }
+      }
+    },
+    "volume": {
+      "type": "object",
+      "required": ["id", "manifest", "manifest_sha256", "parts"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "pattern": "^vol-[0-9]{4,}$" },
+        "manifest": { "$ref": "#/$defs/safeRel" },
+        "manifest_sha256": { "$ref": "#/$defs/hex64" },
+        "parts": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/part" } }
+      }
+    }
+  }
+}

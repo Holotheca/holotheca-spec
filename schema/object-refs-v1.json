@@ -1,0 +1,195 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://holotheca.dev/schema/object-refs-v1.json",
+  "title": "Holotheca stable object reference v1 (holo.object-ref.v1)",
+  "description": "Strict JSON Schema for one canonical object reference. Canonical bytes are UTF-8 without BOM, keys sorted by code point, separators ',' and ':', no insignificant whitespace, no trailing newline (see docs/object-refs-v1.md section 2.3). The schema enforces shape and closed field sets; semantic rules (UTF-8 boundaries, object spans, image bounds, precision availability, digest match, repo/version/object existence) are enforced by the resolver and by tests/check_object_refs.py. Forbidden identity forms (paths, URLs, volume/part/chunk names, cursors, CURRENT/FALLBACK/latest/'*') are rejected with their dedicated error codes specified in docs/object-refs-v1.md section 11 before world lookup; most fail the patterns or const enums here, and some syntactically valid identifiers (object 'part-0000', object/repo names with '.chunk'/'.holoset'/'.part-', snapshot ids 'CURRENT'/'FALLBACK'/'latest' in any case) are additionally classified as forbidden identity forms by the resolver. Identity errors take precedence over unknown fields (see section 2.2(4) and 3.2).",
+  "type": "object",
+  "required": ["format", "repo", "object", "version"],
+  "additionalProperties": false,
+  "properties": {
+    "format": {
+      "const": "holo.object-ref.v1",
+      "description": "Reference format version. Readers must reject any other value with UNKNOWN_REF_VERSION; v1 is closed and does not ignore unknown fields."
+    },
+    "repo": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$",
+      "description": "Logical repository namespace (not a host path, drive, URL, mount point or volume name)."
+    },
+    "object": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$",
+      "description": "Stable logical object id within the repository. Opaque: not a storage path, chunk/volume/part file name, content digest or call cursor. Chunk/volume names (*.chunk, *.holoset, *.part-*) are rejected with VOLUME_NOT_IDENTITY and part names with PART_NOT_IDENTITY before lookup, even though they match this pattern."
+    },
+    "version": {
+      "description": "Immutable version pin: a repo snapshot id, or a unit content version unit@gen-NNNN resolved inside the repository's mounted snapshot. Mutable CURRENT/FALLBACK and 'latest' are forbidden.",
+      "oneOf": [
+        {
+          "type": "object",
+          "required": ["kind", "id"],
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "snapshot"
+            },
+            "id": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$",
+              "description": "Immutable snapshot id inside the repository. Long-lived image/derived references should pin a snapshot (or pin check.content_sha256) because retention variants can change image availability for the same generation. CURRENT/FALLBACK/latest (case-insensitive) and '*' are forbidden mutable pointers and are rejected with MUTABLE_CURRENT_FORBIDDEN before lookup; '*' is never reported as SNAPSHOT_ID_INVALID."
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["kind", "unit", "generation"],
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "generation"
+            },
+            "unit": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$",
+              "description": "Logical unit id."
+            },
+            "generation": {
+              "type": "string",
+              "pattern": "^gen-[0-9]{4,}$",
+              "description": "Immutable unit generation (gen-NNNN). CURRENT, FALLBACK, latest and '*' are rejected with MUTABLE_CURRENT_FORBIDDEN."
+            }
+          }
+        }
+      ]
+    },
+    "facet": {
+      "type": "object",
+      "required": ["role"],
+      "additionalProperties": false,
+      "description": "Representation selector. Omitted means the object's registered default facet.",
+      "properties": {
+        "role": {
+          "type": "string",
+          "enum": ["ocr-text", "text-file", "note", "region-image", "page-image", "enhanced-image"],
+          "description": "Facet role. Text roles use UTF-8 bytes; image roles use decoded RGB888 bytes. Unknown roles are rejected with FACET_ROLE_UNSUPPORTED."
+        },
+        "media": {
+          "type": "string",
+          "enum": ["text/plain; charset=utf-8", "image/rgb888"],
+          "description": "Optional media type. If present it must match the role (otherwise FACET_MEDIA_MISMATCH)."
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "role": {
+                "enum": ["ocr-text", "text-file", "note"]
+              }
+            },
+            "required": ["role"]
+          },
+          "then": {
+            "properties": {
+              "media": {
+                "const": "text/plain; charset=utf-8"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "role": {
+                "enum": ["region-image", "page-image", "enhanced-image"]
+              }
+            },
+            "required": ["role"]
+          },
+          "then": {
+            "properties": {
+              "media": {
+                "const": "image/rgb888"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "selector": {
+      "description": "Optional selection inside the pinned facet. Omitted selects the whole facet content. Smart semantic checks (UTF-8 code-point boundaries, object span containment, page bounds, precision availability) are performed by the resolver; see docs/object-refs-v1.md sections 5 and 6.",
+      "oneOf": [
+        {
+          "type": "object",
+          "required": ["kind", "start", "end"],
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "utf8-bytes"
+            },
+            "start": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "0-based byte offset of the first selected byte in the facet's logical byte space. Must be start < end."
+            },
+            "end": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "Half-open end byte offset in the same logical byte space. Both start and end must be UTF-8 code-point boundaries and the range must lie inside the object span."
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["kind", "x", "y", "w", "h", "precision"],
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "rect-px"
+            },
+            "x": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Left edge in page-image pixels; origin top-left, x increases right."
+            },
+            "y": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Top edge in page-image pixels; y increases down."
+            },
+            "w": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "Width in whole pixels (w > 0); must satisfy x + w <= page width."
+            },
+            "h": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "Height in whole pixels (h > 0); must satisfy y + h <= page height."
+            },
+            "precision": {
+              "enum": ["block", "line", "word", "char"],
+              "description": "Requested precision tier. Only block/region boxes may be claimed when the source representation declares block precision; finer tiers are rejected with PRECISION_NOT_AVAILABLE and block-only tables must never be used to claim or infer char/word/line boxes."
+            },
+            "space": {
+              "const": "page-image",
+              "description": "Optional explicit coordinate space. v1 supports only 'page-image' (top-left origin, integer pixels); any other VALUE is rejected with COORDINATE_SPACE_INVALID (N63). Fields such as origin/unit are not defined in v1: they are unknown selector fields and are rejected with REF_FIELD_UNKNOWN (N93)."
+            }
+          }
+        }
+      ]
+    },
+    "check": {
+      "type": "object",
+      "required": ["content_sha256"],
+      "additionalProperties": false,
+      "description": "Optional content-digest pin over the selected bytes (or the whole facet content when no selector is present). It is not an object identity.",
+      "properties": {
+        "content_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$",
+          "description": "Lowercase SHA-256 of the selected bytes: utf8-bytes -> space[start:end]; rect-px -> crop_rgb (w*h*3 decoded RGB bytes); no selector -> facet content. Mismatch is DIGEST_MISMATCH; malformed value is DIGEST_FORMAT_INVALID."
+        }
+      }
+    }
+  }
+}
