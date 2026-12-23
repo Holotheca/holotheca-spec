@@ -828,10 +828,8 @@ JSON` 等）继续按其格式规范/实现错误处理；本表不重定义，�
   - **B/C/D/E**：旧格式只读、存储/回收/导出的拒绝与降级规则（§9/§10）；不得把本规范
     当作已实现。
 
-### 13.1 实际路径与建议差异
+### 13.1 文件位置
 
-卡建议 `spec/tests/fixtures/object-refs.json`，实际仓库前缀为 `repos/holotheca-spec/`；
-本卡落地为 `repos/holotheca-spec/tests/fixtures/object-refs.json`、`tests/check_object_refs.py`、
-`schema/object-refs-v1.json`、`docs/object-refs-v1.md`（规范正文），README 互链。本交付为
-attempt-2（身份守卫/校验顺序/证据口径修订）；attempt-1 与旧复核归档在
-`.work/m45/control/A01-attempt-1-archive/`。详见 `evidence/A01/result.md` 的路径登记表。
+在 holotheca-spec 仓库内，规范和模式分别位于 `docs/object-refs-v1.md` 和
+`schema/object-refs-v1.json`。运行 `python -B tests/check_object_refs.py verify`
+可核对 `tests/fixtures/object-refs.json` 中的样例。
