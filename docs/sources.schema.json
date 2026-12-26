@@ -1,0 +1,72 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "holo.sources.v1",
+  "title": "Holotheca multi-source manifest",
+  "type": "object",
+  "required": [
+    "version",
+    "sources"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "version": {
+      "const": 1
+    },
+    "sources": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "repo",
+          "package",
+          "path",
+          "table",
+          "column",
+          "key",
+          "catalog_sha256",
+          "file_size"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "repo": {
+            "type": "string",
+            "minLength": 1,
+            "description": "logical repository identifier"
+          },
+          "package": {
+            "type": "string",
+            "minLength": 1,
+            "description": "expected catalog package_id"
+          },
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "description": "relative to the manifest file directory; absolute paths rejected"
+          },
+          "table": {
+            "type": "string",
+            "minLength": 1
+          },
+          "column": {
+            "type": "string",
+            "minLength": 1
+          },
+          "key": {
+            "type": "string",
+            "minLength": 1,
+            "description": "stable row key column; absent key means row_index"
+          },
+          "catalog_sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "file_size": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      }
+    }
+  }
+}

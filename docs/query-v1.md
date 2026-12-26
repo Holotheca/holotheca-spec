@@ -473,6 +473,176 @@ For a single-table bundle query, top-level AND conjuncts are inspected:
   use its existing property/text/edge/type-index planner; a type equality
   reports `access: "type_index"` when `index/node_types.jsonl` is loaded.
 
+## Phrase previews and counts (v0.4.0)
+
+Use `PHRASE` in the filter to retain full-text index selection. The following
+scalar functions operate on the original text of each result. They use the
+same tokenizer and 15-byte ASCII token limit as `PHRASE`.
+
+```sql
+SELECT article_id, SNIPPET(content, '康熙字典', 12) AS excerpt,
+       PHRASE_COUNT(content, '康熙字典') AS hits
+FROM articles WHERE PHRASE(content, '康熙字典') LIMIT 5
+```
+
+* `SNIPPET(text, phrase [, radius])` brackets the first match and includes up
+  to `radius` Unicode code points on each side. The radius defaults to 24 and
+  accepts integers from 0 to 4096. An ellipsis marks each truncated edge.
+  A missing match returns NULL. The full matched span is always included.
+* `HIGHLIGHT(text, phrase)` returns the full text with matches in square
+  brackets. Overlapping spans share brackets. Adjacent spans remain separate.
+  A missing match returns the text unchanged.
+* `PHRASE_COUNT(text, phrase)` counts all matches, including overlaps, and
+  returns zero if there are none. For example, `PHRASE_COUNT('人人人','人人')`
+  returns 2 while `HIGHLIGHT('人人人','人人')` returns `[人人人]`.
+
+Both operands must be TEXT. A NULL argument yields NULL. A non-NULL phrase
+without tokens is an error. Original case and separators are preserved, so
+`SNIPPET('a New-York map','new york')` returns `a [New-York] map`.
+Markers are plain text and existing brackets are left intact. For machine
+verification, use `--evidence` with a matching `WHERE PHRASE(...)` predicate.
+Its byte ranges refer to the original column. These scalar functions alone
+do not add evidence ranges. They tokenize the entire value on each call,
+even when the requested excerpt is short.
+
+## BM25 ranking
+
+`BM25(column, 'query')` is a corpus-level projection for a single-table
+Holobundle query over one TEXT column.  It is rejected with a clear error
+outside a top-level SELECT projection, with JOIN/GROUP BY/HAVING/DISTINCT or
+aggregates, or for a non-Holobundle/non-TEXT table.  Its statistics (`N`,
+`avgdl`, per-term `df`) are computed by the executor over the complete fixed
+column before WHERE, LIMIT or OFFSET, so a filtered/limited result has the
+same scores as the full result.  The default parameters are `k1=1.2`,
+`b=0.75` with natural logarithms; duplicate query terms are scored once;
+terms missing from the document contribute zero.  `N` counts non-NULL rows
+including empty text, and NULL rows have a NULL score.  When `N == 0` or the
+whole column has zero tokens the result set is empty.
+
+```sql
+SELECT id, BM25(body, '上海') AS score FROM docs ORDER BY score DESC
+```
+
+With a BM25 projection and no ORDER BY, results are ordered by `score DESC`
+and then by primary-key columns ASC (row index when there is no primary key).
+An explicit ORDER BY overrides display ordering; primary-key columns are
+still appended as the stable tie-break before the input row ordinal.  The
+T01 baseline computes statistics with a bounded full scan, has no derived
+cache (`cache_hit=false`) and never writes the bundle.  `EXPLAIN` reports
+`rank_access:"bm25_scan"`, `stats_scope`, `analysis_id`,
+`analysis_digest`, `elapsed_ms`, `cache_hit`, `candidate_count` (null until
+execution), `k1`, `b`, and a `bm25` object with `N`, `dl_sum`,
+`avg_docs_len` and the `df` map of distinct query terms.
+
+`MATCH_ANY(column, 'query')` is an additive boolean predicate (it uses the
+same syntax validation as MATCH) that is true when at least one distinct
+query token occurs.  The `holotheca search text` command uses it for its
+default OR candidate set and `MATCH` for `--all-terms`.
+
+```powershell
+holotheca search text sample.holobundle --table docs --column body `
+  --query "上海" --rank bm25 --top 10 --evidence
+```
+
+`search text` reuses the same executor ordering.  In T01 it supports a single
+Holobundle, `--rank bm25`, profile `original` (other profiles return
+capability unavailable until T02), `--top`, `--all-terms`, `--lines` and
+`--evidence`.  With `--evidence` the row's evidence is
+`holo.query.evidence.v2`: it adds `source.repo`, `analysis`
+(`holo.analysis.v1:original` and its sha256 digest), `score`
+(`channel`, `value`, `rank`), `hits` (`returned`, `total`, `truncated`,
+`range_cap`), per-range `hit_kind` plus the aligned `hit_kinds` array, and
+`integrity`.  Legacy `--evidence` v1 output is byte-for-byte unchanged.
+
+## Unicode analysis profiles
+
+`holo/text_analysis.h` exposes selectable analysis profiles over valid UTF-8:
+`original` (identity mapping; legacy htxt1 byte tokenization remains the
+default query path), `nfc` (Unicode NFC, case-sensitive) and `compat` (NFKC,
+full default case folding, then NFC).  The data is frozen at Unicode 16.0.0
+from CPython 3.14.8 `unicodedata`; each profile has a canonical config JSON
+digest (`sha256:19b6909f…` / `sha256:6091a863…` / `sha256:e9a40dfd…`).
+`holo_text_analyze` returns analyzed UTF-8 plus per-code-point original byte
+intervals; `holo_text_map_range` maps analysis byte ranges back to merged
+original ranges with `EXACT`, `ENCLOSING` or `NONCONTIGUOUS` flags.  Empty
+input is valid; embedded U+0000 maps normally; invalid UTF-8 is rejected
+with `invalid UTF-8 at byte N`.
+
+`unicode-words-v1` treats CJK/kana/Hangul/Bopomofo word code points as
+single tokens (combining marks attach), other L/N/M code points as maximal
+runs, and all other categories as separators.  New profiles compare complete
+token values rather than the legacy 15-byte prefix, so `Straße` matches
+`STRASSE` and `ﬁ` matches `fi` only under `compat`.  NFC does not enable
+width/case folding (`ＡＢＣ` does not match `abc`).
+
+The unified query surfaces accept a text profile additively:
+
+```powershell
+holotheca search text sample.holobundle --table docs --column body `
+  --query "abc" --profile compat --rank bm25 --top 10 --evidence
+holotheca sql sample.holobundle --text-profile nfc `
+  "SELECT id, HIGHLIGHT(body,'é') AS h FROM docs WHERE PHRASE(body,'é')"
+```
+
+For `nfc`/`compat`, MATCH/PHRASE/NEAR, BM25 statistics/scoring,
+SNIPPET/HIGHLIGHT/PHRASE_COUNT and evidence ranges all use the same profile
+and return original-byte ranges.  The legacy htxt1 native index is skipped
+when a new profile is selected; `EXPLAIN` reports `full_scan` and the detail
+`htxt1 index skipped: analysis profile mismatch`.  Evidence v2 analysis
+fields carry the selected profile name, id `holo.analysis.v1:<profile>` and
+its config digest.  No derived cache/index exists for new profiles yet.
+
+## Traditional/simplified canonicalisation
+
+`holotheca search text ... --transform tradsimpl --dict <tsv>` and
+`holotheca sql ... --transform tradsimpl --dict <tsv>` apply a local
+`holo.tradsimpl.v1` TSV dictionary to both documents and queries before
+tokenization.  Rules are matched left-to-right with longest phrase first,
+then single-character rules; unmatched text is copied unchanged.  `t2s`/`both`
+rules are applied, `s2t` rules are ignored (no unconditional one-to-many
+expansion).  The dictionary SHA-256 is reported as `rules_digest`; evidence
+v2 adds `analysis.transform:"tradsimpl"` and the combined analysis digest
+includes the transform config.  Missing dictionary resource is a capability
+error (`E_CAPABILITY_UNAVAILABLE`), never silent off.  Only a small sample
+dictionary fixture is bundled; full regional conversion is not claimed.
+
+## Fuzzy edit-distance retrieval
+
+`LEVENSHTEIN(a,b)` is a read-only SQL scalar over Unicode code points
+(insert/delete/substitute cost 1; NULL propagates; 4096-code-point and
+4,000,000-cell budgets; `--text-profile nfc|compat` normalizes arguments).
+`MATCH_FUZZY(col,'query',threshold)` and `FUZZY_DISTANCE(col,'query',
+threshold)` compare complete analyzed tokens with threshold 0, 1 or 2.
+`holotheca search text ... --fuzzy 0|1|2` is opt-in (off by default), uses
+length-difference pruning, banded DP and early termination, and orders by
+distance asc, BM25 score desc, primary key asc.  Candidate matching is
+exhaustive (no top-k truncation).  Evidence v2 ranges keep original bytes
+with `hit_kind:"fuzzy"`; the distance is available through the `fdist`
+projection.  Use `--max-rows` or `--timeout-ms` to bound a text search. To accept
+incomplete output, pass `--allow-partial` and check `partial` before
+consuming the results. Edit-distance limits can still fail the query.
+
+## Federated multi-source search
+
+`holotheca search sources <manifest.json> --query Q` reads an explicit
+`holo.sources.v1` manifest (`sources.schema.json`: repo, package, relative
+path, table, column, key, catalog_sha256, file_size).  Each Holobundle source
+is opened read-only, bound to its expected package/catalog/file identity, and
+scanned; global N/dl_sum/df are accumulated over all participating sources and
+BM25 scoring is applied once globally.  Results keep repo/package/path/
+catalog digest/table/column/key/row_index/text provenance; `--group-by-content`
+returns one row with a complete `sources` list.  `snapshot_id` binds source
+versions, query and configuration; `--page-token`/`--offset` provide stable
+paging.  Missing/bad sources fail the call by default; `--allow-partial`
+lists excluded sources/reasons and marks `partial:true` (no valid source
+still fails).  `--profile`, `--dict` and `--fuzzy` apply per source.  Use
+`--cache-dir <directory>` to cache completed sources by content identity.
+A partial response has a null snapshot ID. Discard its offset and any
+earlier token when restarting. A failed paging request distinguishes
+cancellation, exhausted work, timeout and an incomplete source set.
+A configured step limit alone does not indicate exhaustion. Discard older
+tokens when upgrading to the v4 snapshot format.
+
 ## Memory and known prototype limits
 
 * A single row result buffer must hold one JSON object (CLI allocates 16 MiB
