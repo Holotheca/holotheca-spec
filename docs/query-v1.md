@@ -641,7 +641,15 @@ A partial response has a null snapshot ID. Discard its offset and any
 earlier token when restarting. A failed paging request distinguishes
 cancellation, exhausted work, timeout and an incomplete source set.
 A configured step limit alone does not indicate exhaustion. Discard older
-tokens when upgrading to the v4 snapshot format.
+tokens and offsets when upgrading to the v5 snapshot format in v0.4.1.
+Source caches now use version 3 and are rebuilt on demand.
+
+For multi-source and native synonym searches, `row_index` is the zero-based
+position in the source table. Skipping a NULL value does not renumber later
+rows. This also applies to grouped source references and cached results.
+Native synonym search returns each distinct contributing rule ID as a
+separate JSON string in `rule_ids`. Punctuation is part of the ID.
+Equivalent alternatives retain the highest applicable weight.
 
 ## Memory and known prototype limits
 
